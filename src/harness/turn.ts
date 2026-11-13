@@ -726,7 +726,7 @@ const OUTPUT_CITATION_PROVENANCE_CHECK = "citation_provenance";
 const OUTPUT_CITATION_ASSERTION_CHECK = "citation_assertion";
 const NO_SAFETY_VIOLATIONS_EVIDENCE = "No safety violations detected";
 
-function buildConsolidatedGateFeedback(reasons: readonly string[]): string {
+function buildConsolidatedGateFeedback(reasons: readonly string[], artifactsReady = false): string {
   const hasUngrounded = reasons.some((r) =>
     r.toLowerCase().includes("ungrounded numeric"),
   );
@@ -735,13 +735,17 @@ function buildConsolidatedGateFeedback(reasons: readonly string[]): string {
       "Do NOT invent alternative numbers, estimates, or ranges. Quote only the exact numbers present in the observation rows, " +
       "or provide a purely qualitative explanation without numbers."
     : "";
+  const reuse = artifactsReady
+    ? "\nartifact 已存在，只需改写答案。Do not call delegate_* again."
+    : "";
 
   return (
     `Your response was BLOCKED by safety checks:\n${reasons.map((r) => `  - ${r}`).join("\n")}\n\n` +
     `Please regenerate your response. Make absolutely sure you do NOT mention ` +
     `or recommend any blocked foods or allergens, all numeric facts come from ` +
     `tool results, and all safety advisories are cited. This is a hard requirement.` +
-    ungroundedNote
+    ungroundedNote +
+    reuse
   );
 }
 
@@ -1369,7 +1373,9 @@ async function* runUtteranceTurn(
     // the one this attempt's answer describes, so its figures must not ground it.
     const proposalObservations: Observation[] = [];
     failedReasons = [];
+    const carriedArtifacts = artifacts.list().slice();
     artifacts.clear();
+    for (const artifact of carriedArtifacts) artifacts.put(artifact);
 
     const history: ChatMessage[] = [...(ports.history ?? [])];
 
@@ -1379,7 +1385,10 @@ async function* runUtteranceTurn(
         { role: "assistant", content: result.reply },
         {
           role: "user",
-          content: buildConsolidatedGateFeedback(outputGateFailReasons),
+          content: buildConsolidatedGateFeedback(
+            outputGateFailReasons,
+            carriedArtifacts.length > 0,
+          ),
         },
       );
     }

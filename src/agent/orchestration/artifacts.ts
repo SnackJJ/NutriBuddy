@@ -17,6 +17,7 @@ export function createArtifactStore(): ArtifactStore {
   const artifacts: StoredArtifact[] = [];
   return {
     put(artifact) {
+      if (artifacts.some((item) => item.artifactId === artifact.artifactId)) return;
       artifacts.push(artifact);
     },
     list() {

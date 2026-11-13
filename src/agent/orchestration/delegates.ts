@@ -11,6 +11,7 @@ import { computeRemaining } from "@/lib/todayTotals";
 import type { HandlerOutcome, JsonValue } from "@/harness/toolOutcome";
 import type { ToolHandler, ToolSchema } from "@/harness/types";
 import type { PortionLookup } from "./portionLookup";
+import { createDelegateCache, normalizeBrief, type DelegateCache } from "./delegateCache";
 import { runSubagent, type ChildModelCall, type SubagentContext, type SubagentSpec } from "./runSubagent";
 
 const BUDGET = { maxSteps: 6, maxTokens: 8000 };
@@ -53,7 +54,22 @@ const planArtifact = z.object({
   ),
 });
 
-const brief = z.object({ task: z.string() });
+const brief = z.object({
+  task: z.string(),
+  dependsOn: z.array(z.string()).optional(),
+});
+
+const DELEGATE_PARAMETERS = {
+  properties: {
+    task: { type: "string", description: "What this agent should do." },
+    dependsOn: {
+      type: "array",
+      description:
+        'Agent names this call must wait for. delegate_planning sets ["meal_logger"] when the plan uses the meal logged in this turn. Omit it when the call is independent.',
+    },
+  },
+  required: ["task"],
+};
 
 function schema(
   name: string,
@@ -79,9 +95,21 @@ function schema(
 }
 
 export const DELEGATE_TOOL_SCHEMAS: readonly ToolSchema[] = [
-  schema("delegate_meal_logging", "Log foods the user ate. Returns a proposal artifact. Does not commit."),
-  schema("delegate_evidence_research", "Find corpus citations for a why-question. Returns claims and citations."),
-  schema("delegate_planning", "Plan a meal from today's intake and the user's target. Every number cites a fact id."),
+  schema(
+    "delegate_meal_logging",
+    "Log foods the user ate. Returns a proposal artifact. Does not commit. Independent of the other delegates.",
+    DELEGATE_PARAMETERS,
+  ),
+  schema(
+    "delegate_evidence_research",
+    "Find corpus citations for a why-question. Returns claims and citations. Independent of the other delegates.",
+    DELEGATE_PARAMETERS,
+  ),
+  schema(
+    "delegate_planning",
+    'Plan a meal from today\'s intake and the user\'s target. Every number cites a fact id. Set dependsOn to ["meal_logger"] when this plan uses the meal logged in this turn.',
+    DELEGATE_PARAMETERS,
+  ),
 ];
 
 export interface DelegateDeps {
@@ -292,7 +320,7 @@ export interface DelegateBundle {
   readonly schemas: readonly ToolSchema[];
 }
 
-function pack(result: Awaited<ReturnType<typeof runSubagent>>): HandlerOutcome {
+function pack(result: Awaited<ReturnType<typeof runSubagent>>, cached: boolean): HandlerOutcome {
   const childModelCalls = JSON.parse(JSON.stringify(result.childModelCalls)) as JsonValue;
   if (result.status === "failed") {
     return ok({ status: "failed", reason: result.reason, childModelCalls });
@@ -303,14 +331,39 @@ function pack(result: Awaited<ReturnType<typeof runSubagent>>): HandlerOutcome {
     summary: result.summary,
     factIds: [...result.factIds],
     childModelCalls,
+    ...(cached ? { cached: true } : {}),
   });
 }
 
+async function dispatch<Artifact>(
+  agent: string,
+  spec: SubagentSpec<Artifact>,
+  args: Readonly<Record<string, unknown>>,
+  deps: DelegateDeps,
+  cache: DelegateCache,
+): Promise<HandlerOutcome> {
+  const normalized = normalizeBrief(args);
+  const ran = await cache.run(agent, normalized, async () => {
+    const result = await runSubagent(spec, { task: normalized.task, dependsOn: [...normalized.dependsOn] }, deps.ctx);
+    const stored =
+      result.status === "ok"
+        ? deps.ctx.artifacts.list().find((item) => item.artifactId === result.artifactId)
+        : undefined;
+    return { result, stored };
+  });
+  if (ran.cached && ran.result.status === "ok") {
+    const stored = cache.recall(ran.result.artifactId);
+    if (stored) deps.ctx.artifacts.put(stored);
+  }
+  return pack(ran.result, ran.cached && ran.result.status === "ok");
+}
+
 export function createDelegateHandlers(deps: DelegateDeps): DelegateBundle {
+  const cache = createDelegateCache();
   const tools = new Map<string, ToolHandler>([
-    ["delegate_meal_logging", async (args) => pack(await runSubagent(mealSpec(deps), { task: String(args.task ?? "") }, deps.ctx))],
-    ["delegate_evidence_research", async (args) => pack(await runSubagent(evidenceSpec(deps), { task: String(args.task ?? "") }, deps.ctx))],
-    ["delegate_planning", async (args) => pack(await runSubagent(planSpec(deps), { task: String(args.task ?? "") }, deps.ctx))],
+    ["delegate_meal_logging", (args) => dispatch("meal_logger", mealSpec(deps), args, deps, cache)],
+    ["delegate_evidence_research", (args) => dispatch("evidence_researcher", evidenceSpec(deps), args, deps, cache)],
+    ["delegate_planning", (args) => dispatch("planner", planSpec(deps), args, deps, cache)],
   ]);
   return { tools, schemas: DELEGATE_TOOL_SCHEMAS };
 }
