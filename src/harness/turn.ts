@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import type { TraceEvent } from "./tracer";
 import { checkNumericProvenance } from "./numericProvenanceGate";
+import { exportGenAiTrace, genAiExportEnabled } from "../agent/telemetry/otel";
 import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "../agent/orchestration/artifacts";
 import { registerObservationFacts } from "../agent/orchestration/facts";
 import { createFactLedger, type Fact, type FactLedger } from "../agent/orchestration/ledger";
@@ -2114,6 +2115,7 @@ export async function* turn(
    * a lone turn_end is not attempted.
    */
   let turnRowExists = false;
+  const captured = genAiExportEnabled() ? new Array<AnyTurnEvent>() : undefined;
 
   try {
     let next = await body.next();
@@ -2144,10 +2146,12 @@ export async function* turn(
       // leaving a hole in the trace.
       nextSeq = event.seq + 1;
 
+      if (captured) captured.push(event);
       yield event;
       next = await body.next();
     }
 
+    scheduleGenAiExport(captured);
     return withReadableReply(next.value);
   } catch (err) {
     const result: TurnResult = {
@@ -2171,9 +2175,19 @@ export async function* turn(
       }
     }
 
+    if (captured) captured.push(terminal);
     yield terminal;
+    scheduleGenAiExport(captured);
     return result;
   }
+}
+
+function scheduleGenAiExport(events: readonly AnyTurnEvent[] | undefined): void {
+  if (!events || events.length === 0) return;
+  void exportGenAiTrace(events).catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[otel] export failed: ${message}`);
+  });
 }
 
 /** Metadata for an event built outside the body's own seq counter. */
