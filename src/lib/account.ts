@@ -2,7 +2,8 @@
 //
 // One function, one door: the service role deletes the auth user, and every table
 // that belongs to that user follows through foreign keys (`turns` / `turn_events`
-// since 0011, the three legacy tables since 0016). The alternative — a routine
+// since 0011, the three legacy tables since 0016, memories and the portion
+// dictionary since 0019/0020). The alternative — a routine
 // that deletes rows table by table — is a routine that forgets a table the day
 // someone adds one, and forgetting means a "deleted" account whose meal history is
 // still in the database.
@@ -27,6 +28,9 @@ export const ACCOUNT_SCOPED_TABLES = [
   "proposals",
   "turns",
   "turn_events",
+  "memories",
+  "memory_curator_watermarks",
+  "portion_aliases",
 ] as const;
 
 /** Tables that must be *unchanged* by a deletion: the shared corpus. */

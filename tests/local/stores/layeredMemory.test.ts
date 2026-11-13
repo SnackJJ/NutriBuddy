@@ -46,6 +46,86 @@ describe("local layered memory", () => {
     };
   });
 
+  it("rejects an authenticated insert of an active memory and illegal status jumps", async () => {
+    const guard = await local.db.query<{ prosecdef: boolean }>(
+      `select prosecdef from pg_proc
+        where pronamespace = 'public'::regnamespace and proname = 'memories_status_guard'`,
+    );
+    expect(guard.rows[0]?.prosecdef).toBe(false);
+
+    const insertActive = withSubject(local.db, LOCAL_SUBJECT_ID, () =>
+      withRole(local.db, "authenticated", () =>
+        local.db.query(
+          `insert into public.memories (user_id, kind, content, status)
+           values ($1::uuid, 'preference', 'nope', 'active')`,
+          [LOCAL_SUBJECT_ID],
+        ),
+      ),
+    );
+    await expect(insertActive).rejects.toThrow(/pending|row-level security|policy/i);
+
+    const inserted = await withSubject(local.db, LOCAL_SUBJECT_ID, () =>
+      withRole(local.db, "authenticated", () =>
+        local.db.query<{ id: string }>(
+          `insert into public.memories (user_id, kind, content, status)
+           values ($1::uuid, 'preference', 'pending row', 'pending')
+           returning id`,
+          [LOCAL_SUBJECT_ID],
+        ),
+      ),
+    );
+    const id = inserted.rows[0]?.id;
+    expect(id).toBeTruthy();
+
+    await withSubject(local.db, LOCAL_SUBJECT_ID, () =>
+      withRole(local.db, "authenticated", () =>
+        local.db.query(`update public.memories set status = 'active' where id = $1::uuid`, [id]),
+      ),
+    );
+
+    const backward = withSubject(local.db, LOCAL_SUBJECT_ID, () =>
+      withRole(local.db, "authenticated", () =>
+        local.db.query(`update public.memories set status = 'pending' where id = $1::uuid`, [id]),
+      ),
+    );
+    await expect(backward).rejects.toThrow(/illegal memory status transition/i);
+
+    await local.db.query(`delete from public.memories where id = $1::uuid`, [id]);
+  });
+
+  it("cascades memories, the curator watermark, and portion aliases when the account goes", async () => {
+    const userId = "00000000-0000-4000-8000-0000000000d1";
+    await local.db.query(`insert into auth.users (id) values ($1) on conflict (id) do nothing`, [
+      userId,
+    ]);
+    await local.db.query(
+      `insert into public.memories (user_id, kind, content, status)
+       values ($1::uuid, 'other', 'cascade me', 'pending')`,
+      [userId],
+    );
+    await local.db.query(
+      `insert into public.memory_curator_watermarks (user_id, through_turn_id)
+       values ($1::uuid, $2::uuid)`,
+      [userId, "00000000-0000-4000-8000-0000000000d2"],
+    );
+    await local.db.query(
+      `insert into public.portion_aliases (user_id, alias, food_ref, grams, source)
+       values ($1::uuid, '一碗', 'oats', 200, 'user_stated')`,
+      [userId],
+    );
+
+    await local.db.query(`delete from auth.users where id = $1::uuid`, [userId]);
+
+    const left = await local.db.query<{ memories: number; marks: number; aliases: number }>(
+      `select
+         (select count(*)::int from public.memories where user_id = $1::uuid) as memories,
+         (select count(*)::int from public.memory_curator_watermarks where user_id = $1::uuid) as marks,
+         (select count(*)::int from public.portion_aliases where user_id = $1::uuid) as aliases`,
+      [userId],
+    );
+    expect(left.rows[0]).toEqual({ memories: 0, marks: 0, aliases: 0 });
+  });
+
   it("replays recall_memories as invoker-rights and hides another user's rows", async () => {
     const fn = await local.db.query<{ prosecdef: boolean; provolatile: string }>(
       `select prosecdef, provolatile

@@ -1,4 +1,4 @@
-// D2 acceptance: an empty PGlite database replays all 19 migrations, exposes the
+// D2 acceptance: an empty PGlite database replays all 20 migrations, exposes the
 // objects the product depends on, and re-opening the same directory is a no-op.
 //
 // The important assertions are the ones that would have caught real replay bugs:
@@ -20,7 +20,7 @@ import {
   type LocalDatabase,
 } from "@/local/db";
 
-/** The 19 shipped migrations, in replay order (0012 deliberately does not exist). */
+/** The 20 shipped migrations, in replay order (0012 deliberately does not exist). */
 const EXPECTED_VERSIONS = [
   "0001_user_profile",
   "0002_meal_logs",
@@ -41,6 +41,7 @@ const EXPECTED_VERSIONS = [
   "0018_retrieval_ranking_functions",
   "0019_memories",
   "0020_portion_dictionary",
+  "0021_memory_status_guard",
 ] as const;
 
 const QUERY_FUNCTIONS = [
@@ -67,18 +68,18 @@ describe("local PGlite migration replay (D2)", () => {
     await local.close();
   });
 
-  it("loads exactly the 19 shipped migrations in filename order", () => {
+  it("loads exactly the 20 shipped migrations in filename order", () => {
     const migrations = loadLocalMigrations();
     expect(migrations.map((migration) => migration.version)).toEqual(
       EXPECTED_VERSIONS,
     );
-    expect(migrations).toHaveLength(19);
+    expect(migrations).toHaveLength(20);
     for (const migration of migrations) {
       expect(migration.checksum).toMatch(/^[0-9a-f]{64}$/);
     }
   });
 
-  it("applies 19/19 migrations and records them in the ledger", async () => {
+  it("applies 20/20 migrations and records them in the ledger", async () => {
     expect(local.appliedVersions).toEqual(EXPECTED_VERSIONS);
 
     const ledger = await local.db.query<Row>(
@@ -125,6 +126,7 @@ describe("local PGlite migration replay (D2)", () => {
       "match_source_chunks_by_text",
       "match_source_chunks_by_embedding",
       "recall_memories",
+      "memories_status_guard",
     ]) {
       expect(names).toContain(name);
     }

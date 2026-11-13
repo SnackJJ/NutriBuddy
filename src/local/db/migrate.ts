@@ -1,4 +1,4 @@
-// Local PGlite schema application: prelude → 19 migrations → ledger.
+// Local PGlite schema application: prelude → 20 migrations → ledger.
 //
 // Design constraints (docs/rfc/0019 §3.4, ticket D2):
 //   * The replay must start from an empty data directory and end with the same

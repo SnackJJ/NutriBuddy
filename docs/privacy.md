@@ -43,12 +43,12 @@
 
 ## 5. 删除账号
 
-账号页（`/profile` → Delete account）内的删除入口：身份取自会话，服务端用 service role 删除 `auth.users` 行，其余数据**靠外键级联**（`turns` / `turn_events` 自迁移 0011，`user_profile` / `meal_logs` / `proposals` 自迁移 0016）。删除是**不可逆**的，需要手打 `DELETE` 确认。
+账号页（`/profile` → Delete account）内的删除入口：身份取自会话，服务端用 service role 删除 `auth.users` 行，其余数据**靠外键级联**（`turns` / `turn_events` 自迁移 0011，`user_profile` / `meal_logs` / `proposals` 自迁移 0016，`memories` / `memory_curator_watermarks` 自 0019，`portion_aliases` 自 0020）。删除是**不可逆**的，需要手打 `DELETE` 确认。
 
-删掉的东西：账号、档案（含过敏与用药）、餐食账本、提案、全部轨迹与事件。
+删掉的东西：账号、档案（含过敏与用药）、餐食账本、提案、全部轨迹与事件，以及分层记忆（待确认与已确认的记忆、整理水位、份量别名）。这些记忆行只存在于上述三张用户表，不进入食品目录。
 **不受影响**：食品目录与依据语料（不是用户数据）。
 
-删掉之后不应该存在的东西，由 `npm run smoke:delete` 用 **service role 计数**验证（不能用被删用户的 JWT 验证——那样必然通过）：五张账号相关表各 0 行，语料表行数不变。
+删掉之后不应该存在的东西，由 `npm run smoke:delete` 用 **service role 计数**验证（不能用被删用户的 JWT 验证——那样必然通过）：八张账号相关表各 0 行，语料表行数不变。
 
 **不会随删除发生的事**：模型供应商侧已经收到的请求内容（见 §4）。若用户的诉求是"供应商也别留"，只能由运维者按供应商的流程另行申请 —— 本文把这条写出来，是因为"删账号 = 全清"是最容易被制造出来的错觉。
 

@@ -589,6 +589,51 @@ begin
     raise exception '0020: commit function execute rights are wrong';
   end if;
 
+  -- 0021: insert stays pending, and status only moves along three edges.
+  if not exists (
+    select 1 from pg_policies
+     where schemaname = 'public'
+       and tablename = 'memories'
+       and policyname = 'memories_insert'
+       and with_check ilike '%status%'
+       and with_check ilike '%pending%'
+       and coalesce(with_check, '') ~* '\(select\s+auth\.uid\(\)\)'
+  ) then
+    raise exception '0021: memories insert policy does not require pending for the owner';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+     where tgname = 'memories_status_guard'
+       and tgrelid = 'public.memories'::regclass
+       and not tgisinternal
+  ) then
+    raise exception '0021: memories_status_guard trigger is missing';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = 'memories_status_guard'
+       and p.prosecdef
+  ) then
+    raise exception '0021: memories_status_guard is security definer';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and p.proname = 'memories_status_guard'
+       and (
+         position('pending' in pg_get_functiondef(p.oid)) = 0
+         or position('archived' in pg_get_functiondef(p.oid)) = 0
+       )
+  ) then
+    raise exception '0021: memories_status_guard does not name the legal statuses';
+  end if;
+
   -- The local stack's own version is the premise of everything above, and it is
   -- the one part of "local replay ≈ production" that config.toml states.
   if current_setting('server_version_num')::int / 10000

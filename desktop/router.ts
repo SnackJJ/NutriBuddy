@@ -30,7 +30,7 @@ export const APP_ORIGIN = `${APP_SCHEME}://app`;
 /**
  * The local host ports (D10c). Module-level injection because the protocol
  * handler has to be registered before the first window exists, while the ports
- * cannot exist until the PGlite database has finished its 19 migrations.
+ * cannot exist until the PGlite database has finished its 20 migrations.
  * `setHostPorts` is called by the composition root before the main window is
  * loaded; API requests that arrive earlier answer 503 instead of guessing.
  */
