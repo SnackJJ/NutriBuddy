@@ -1,7 +1,7 @@
-// One turn remembers a successful delegation by agent plus the normalized brief.
-// A gate retry that asks for the same work gets the artifact back and does not
-// call the model again. A brief that names another agent waits for that agent
-// when both were started in the same batch.
+// One attempt remembers a successful delegation by agent plus the normalized
+// brief, and a brief that names another agent waits until that agent finishes.
+// A gate retry does not carry delegate tools, so this cache is not the retry
+// policy. It only collapses a repeated brief inside the attempt that has tools.
 
 import { createHash } from "node:crypto";
 import type { StoredArtifact } from "./artifacts";

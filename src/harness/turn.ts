@@ -21,6 +21,7 @@ import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "..
 import { registerObservationFacts } from "../agent/orchestration/facts";
 import {
   blankRenderedSpans,
+  formatFactLine,
   renderFactPlaceholders,
   type FactRenderMapping,
 } from "../agent/orchestration/factText";
@@ -52,6 +53,7 @@ import {
   toolGateFromOutcome,
   type ToolOutcome,
 } from "./toolOutcome";
+import { SUBMIT_ANSWER_SCHEMA } from "./submitAnswer";
 import type { TraceStore } from "./traceStore";
 import {
   checkCitations,
@@ -743,26 +745,21 @@ const OUTPUT_CITATION_PROVENANCE_CHECK = "citation_provenance";
 const OUTPUT_CITATION_ASSERTION_CHECK = "citation_assertion";
 const NO_SAFETY_VIOLATIONS_EVIDENCE = "No safety violations detected";
 
-function buildConsolidatedGateFeedback(reasons: readonly string[], artifactsReady = false): string {
-  const hasUngrounded = reasons.some((r) =>
-    r.toLowerCase().includes("ungrounded numeric"),
-  );
-  const ungroundedNote = hasUngrounded
-    ? "\nCRITICAL GUIDANCE FOR UNGROUNDED NUMBERS: Remove all unit-attached numbers that do not appear in the tool observation table. " +
-      "Do NOT invent alternative numbers, estimates, or ranges. Quote only the exact numbers present in the observation rows, " +
-      "or provide a purely qualitative explanation without numbers."
-    : "";
-  const reuse = artifactsReady
-    ? "\nartifact 已存在，只需改写答案。Do not call delegate_* again."
-    : "";
-
+function buildConsolidatedGateFeedback(
+  reasons: readonly string[],
+  facts: readonly Fact[],
+  artifacts: readonly StoredArtifact[],
+): string {
+  const factLines = facts.map(formatFactLine).join("\n") || "(none)";
+  const summaries =
+    artifacts.map((artifact) => `${artifact.agent}: ${artifact.summary}`).join("\n") || "(none)";
   return (
     `Your response was BLOCKED by safety checks:\n${reasons.map((r) => `  - ${r}`).join("\n")}\n\n` +
-    `Please regenerate your response. Make absolutely sure you do NOT mention ` +
-    `or recommend any blocked foods or allergens, all numeric facts come from ` +
-    `tool results, and all safety advisories are cited. This is a hard requirement.` +
-    ungroundedNote +
-    reuse
+    `Rewrite the answer by calling submit_answer only. No other tool is available.\n` +
+    `Write every quantity as {{fact:id}} or {{fact:id|digits}}. Do not type those digits.\n` +
+    `Do not mention or recommend a blocked food or allergen.\n\n` +
+    `Available facts:\n${factLines}\n\n` +
+    `Artifacts:\n${summaries}`
   );
 }
 
@@ -1408,16 +1405,25 @@ async function* runUtteranceTurn(
           role: "user",
           content: buildConsolidatedGateFeedback(
             outputGateFailReasons,
-            carriedArtifacts.length > 0,
+            ledger.all(),
+            carriedArtifacts,
           ),
         },
       );
     }
 
-    const gen = runWithPi({
-      ...createRunTurnInput(input, ports, inputDirective),
-      history,
-    });
+    const runInput = createRunTurnInput(input, ports, inputDirective);
+    const gen = runWithPi(
+      attempt === 0
+        ? { ...runInput, history }
+        : {
+            ...runInput,
+            history,
+            tools: new Map(),
+            toolSchemas: [SUBMIT_ANSWER_SCHEMA],
+            toolExecution: "sequential",
+          },
+    );
 
     const emittedModelCallSteps = new Set<number>();
     const emittedContextSteps = new Set<number>();
