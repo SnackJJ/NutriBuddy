@@ -102,6 +102,54 @@ describe("checkNumericProvenance", () => {
     expect(result.reasons).toHaveLength(0);
   });
 
+  it("uses an explicit fact list instead of a conflicting observation", () => {
+    const observation = makeObservation("food_lookup", CHICKEN_COLUMNS, [
+      {
+        food_id: "chicken-breast-001",
+        food_name: "Chicken breast, raw",
+        portion_g: 100,
+        kcal: 100,
+        protein_g: 31,
+        fat_g: 3.6,
+        carbs_g: 0,
+        allergen_tags: "",
+      },
+    ]);
+    const grounded = checkNumericProvenance({
+      output: { prose: "Dinner leaves 500 kcal.", foodRefs: [], ruleRefs: [] },
+      observations: [observation],
+      facts: [
+        {
+          factId: "f9",
+          value: 500,
+          unit: "kcal",
+          column: "kcal",
+          source: "goal_gap()",
+          agent: "planner",
+          spanId: "child",
+        },
+      ],
+    });
+    const conflicting = checkNumericProvenance({
+      output: { prose: "Dinner leaves 100 kcal.", foodRefs: [], ruleRefs: [] },
+      observations: [observation],
+      facts: [
+        {
+          factId: "f9",
+          value: 500,
+          unit: "kcal",
+          column: "kcal",
+          source: "goal_gap()",
+          agent: "planner",
+          spanId: "child",
+        },
+      ],
+    });
+    expect(grounded.passed).toBe(true);
+    expect(conflicting.passed).toBe(false);
+    expect(conflicting.reasons[0]).toMatch(/fact ledger entry/);
+  });
+
   it("blocks when prose contains a number that does not trace to any observation", () => {
     const obs = makeObservation("food_lookup", CHICKEN_COLUMNS, [
       {

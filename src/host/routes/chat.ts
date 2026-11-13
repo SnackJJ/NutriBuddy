@@ -33,6 +33,10 @@ import { createMemoryHandlers, MEMORY_TOOL_SCHEMAS } from "@/agent/memory/tools"
 import type { CuratorTurn } from "@/agent/memory/curator";
 import { CHAT_TOOL_SCHEMAS } from "../chatTools";
 import type { HostPorts } from "../ports";
+import { createArtifactStore } from "@/agent/orchestration/artifacts";
+import { createDelegateHandlers, DELEGATE_TOOL_SCHEMAS } from "@/agent/orchestration/delegates";
+import { createFactLedger } from "@/agent/orchestration/ledger";
+import { todayDateString } from "@/lib/todayTotals";
 
 /**
  * Host-level dependencies supplied by the calling adapter.
@@ -296,9 +300,10 @@ export async function chat(
   const mealLogStore = scoped.mealLogStore;
 
   let tools: ReadonlyMap<string, ToolHandler> | undefined;
+  let queryRunner: Awaited<ReturnType<typeof scoped.createQueryRunner>> | undefined;
   const memoryStore = scoped.layeredMemory;
   if (turnInput.tag === "utterance") {
-    const queryRunner = await scoped.createQueryRunner(ports.catalog);
+    queryRunner = await scoped.createQueryRunner(ports.catalog);
 
     const baseTools = buildToolMap(
       session.userId,
@@ -379,6 +384,47 @@ export async function chat(
     }
   }
 
+  const ledger = turnInput.tag === "utterance" ? createFactLedger() : undefined;
+  const artifacts = turnInput.tag === "utterance" ? createArtifactStore() : undefined;
+  if (turnInput.tag === "utterance" && tools && ledger && artifacts && queryRunner) {
+    const runner = queryRunner;
+    const delegates = createDelegateHandlers({
+      ctx: {
+        adapter,
+        ledger,
+        artifacts,
+        parentSpanId: turnId,
+        userId: session.userId,
+      },
+      portionLookup: scoped.portionLookup,
+      logMeal: tools.get("log_meal"),
+      queryCatalog: tools.get("query_catalog"),
+      searchEvidence: scoped.searchEvidence
+        ? (query) => scoped.searchEvidence!(query)
+        : undefined,
+      citationRegistry: loaded?.registry,
+      evidenceSet: loaded?.evidence.evidenceSet,
+      readToday: async () => {
+        const date = todayDateString();
+        const obs = await runner("daily_totals", { date_from: date, date_to: date }, session.userId);
+        const row = obs.rows[0] as
+          | { total_kcal?: number; total_protein_g?: number; total_fat_g?: number; total_carbs_g?: number }
+          | undefined;
+        return {
+          kcal: Number(row?.total_kcal ?? 0),
+          proteinG: Number(row?.total_protein_g ?? 0),
+          fatG: Number(row?.total_fat_g ?? 0),
+          carbsG: Number(row?.total_carbs_g ?? 0),
+        };
+      },
+      readTarget: async () => {
+        const profile = await scoped.readProfile(session.userId);
+        return { kcalTarget: profile?.kcalTarget ?? null };
+      },
+    });
+    tools = new Map([...tools, ...delegates.tools]);
+  }
+
   // Phase 6: fail-closed assembly (ConfirmPorts spirit for confirm path)
   const assembly = assembleChatTurnPorts({
     kind: turnInput.tag,
@@ -400,8 +446,12 @@ export async function chat(
       ? [
           ...CHAT_TOOL_SCHEMAS,
           ...(memoryStore && turnInput.tag === "utterance" ? MEMORY_TOOL_SCHEMAS : []),
+          ...(ledger ? DELEGATE_TOOL_SCHEMAS : []),
         ]
       : undefined,
+    ...(turnInput.tag === "utterance"
+      ? { tier: "pro" as const, agent: "orchestrator", spanId: turnId, ledger, artifacts }
+      : {}),
     coreMemory,
     recalledMemory,
     memoryIds,

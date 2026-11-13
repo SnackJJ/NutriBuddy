@@ -113,6 +113,12 @@ export interface RunTurnInput {
    * Stamped on `context_assembled` so a report can attribute them.
    */
   readonly memoryIds?: readonly string[];
+  /** Tool that ends this agent. The orchestrator uses submit_answer. */
+  readonly terminateTool?: string;
+  /** Hierarchical trace (RFC 0020 M4). Absent on turns that do not delegate. */
+  readonly agent?: string;
+  readonly spanId?: string;
+  readonly parentSpanId?: string;
 }
 
 export type TurnResult = TerminalResult;

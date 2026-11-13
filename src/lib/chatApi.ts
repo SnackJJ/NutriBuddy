@@ -242,6 +242,12 @@ export function assembleChatTurnPorts(
         | "crashReply"
         | "requireTools"
         | "layeredMemory"
+        | "tier"
+        | "agent"
+        | "spanId"
+        | "parentSpanId"
+        | "ledger"
+        | "artifacts"
       >
     >,
 ): TurnAssemblyResult {
@@ -282,6 +288,12 @@ export function assembleChatTurnPorts(
     recalledMemory: input.recalledMemory,
     memoryIds: input.memoryIds,
     layeredMemory: input.layeredMemory,
+    tier: input.tier,
+    agent: input.agent,
+    spanId: input.spanId,
+    parentSpanId: input.parentSpanId,
+    ledger: input.ledger,
+    artifacts: input.artifacts,
     crashReply: input.crashReply,
     requireTools: input.requireTools,
   });

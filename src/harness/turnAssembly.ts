@@ -87,6 +87,11 @@ export interface CreateTurnAssemblyInput {
   readonly todayState?: string;
   readonly memoryIds?: readonly string[];
   readonly layeredMemory?: import("./turn").MemoryConfirmPort;
+  readonly agent?: string;
+  readonly spanId?: string;
+  readonly parentSpanId?: string;
+  readonly ledger?: import("../agent/orchestration/ledger").FactLedger;
+  readonly artifacts?: import("../agent/orchestration/artifacts").ArtifactStore;
   /**
    * When true (default for utterance with tools intent), require tools + toolSchemas
    * together. Anonymous utterance without tools is allowed.
@@ -205,6 +210,11 @@ export function createTurnAssembly(
     todayState: input.todayState,
     memoryIds: input.memoryIds,
     layeredMemory: input.layeredMemory,
+    agent: input.agent,
+    spanId: input.spanId,
+    parentSpanId: input.parentSpanId,
+    ledger: input.ledger,
+    artifacts: input.artifacts,
   };
 
   // Double-check confirm resolution matches RFC 0001 ConfirmPorts

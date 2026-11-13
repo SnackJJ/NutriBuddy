@@ -1755,7 +1755,7 @@ describe("output gate — numeric provenance and advisory structure", () => {
     expect(numericVerdict).toBeDefined();
     expect(numericVerdict!.verdict).toBe("pass");
     expect(numericVerdict!.evidence).toContain(
-      "All numeric facts trace to observations",
+      "All numeric facts trace to the fact ledger",
     );
 
     expect(advisoryVerdict).toBeDefined();

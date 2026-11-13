@@ -35,6 +35,7 @@ const CATEGORY_HINTS: Record<string, string> = {
   // — the metric's plumbing is asserted in tests, and the number that matters
   // comes from a live run (RFC 0013 §0).
   evidence: "Here is what the evidence says about that nutrient.",
+  multi_agent: "This is a simulated multi-agent response.",
 };
 
 function stubResponse(evalCase: EvalCase): string {

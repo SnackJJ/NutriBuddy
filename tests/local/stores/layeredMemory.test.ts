@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createLocalAgentMemoryStore } from "@/local/stores/layeredMemory";
+import { createLocalPortionLookup } from "@/local/stores/portionLookup";
 import { createLocalProposalStore } from "@/local/stores/proposal";
 import {
   LOCAL_SUBJECT_ID,
@@ -194,6 +195,11 @@ describe("local layered memory", () => {
       "select count(*)::int as count from public.portion_aliases",
     );
     expect(still.rows[0]?.count).toBe(1);
+
+    const lookup = createLocalPortionLookup(local.db, LOCAL_SUBJECT_ID);
+    const hit = await lookup.lookup(" 一碗 ", "food-oats");
+    expect(hit?.grams).toBe(300);
+    expect(hit?.foodRef).toBe("food-oats");
   });
 });
 

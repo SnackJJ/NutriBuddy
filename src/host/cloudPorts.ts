@@ -52,10 +52,12 @@ import { createSupabaseAgentMemoryStore } from "@/agent/memory/supabaseStore";
 import { createEdgeFunctionEmbedder } from "@/evidence/embedding";
 import { createSupabaseRetriever, type RetrieverPort } from "@/evidence/retrieval";
 import {
+  loadEvidenceHits,
   loadRetrievalEvidence,
   type EvidenceTextSource,
   type RetrievalEvidence,
 } from "@/evidence/retrievalContext";
+import { createSupabasePortionLookup } from "@/agent/orchestration/supabasePortion";
 import { parseQuotaLimits } from "@/lib/quota";
 import { buildTurnCostBounds } from "@/lib/turnCostEstimate";
 import { CHAT_TOOL_SCHEMAS } from "./chatTools";
@@ -266,6 +268,26 @@ export function createCloudPorts(): HostPorts {
 
       get proposalStore() {
         return (proposalStore ??= createSupabaseProposalStore({ client: userClient() }));
+      },
+
+      get portionLookup() {
+        if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+          return undefined;
+        }
+        return createSupabasePortionLookup(userClient());
+      },
+
+      async searchEvidence(query) {
+        if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+          return [];
+        }
+        try {
+          const { retriever, texts } = retrievalFor(userClient());
+          return await loadEvidenceHits({ retriever, texts, query });
+        } catch (err) {
+          console.error("[chat] evidence search failed", err);
+          return [];
+        }
       },
 
       get layeredMemory() {

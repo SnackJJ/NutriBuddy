@@ -14,6 +14,7 @@ import { Tracer } from "../harness/tracer";
 import type { InteractionStore } from "../lib/drugInteractions";
 import type { Catalog } from "../catalog/catalog";
 import type { QueryCatalog } from "../catalog/queryCatalog";
+import { costByAgent } from "./orchestrationRun";
 import type { EvalCase, HarnessResult } from "./types";
 import { scoreHarness, EVAL_ERROR_PREFIX } from "./metrics";
 import { scoreSignalsFromTurnEvents } from "./scoreSignals";
@@ -197,6 +198,7 @@ export async function runHarnessEval(
         : gateVerdictBlocks;
 
       const durationMs = Date.now() - start;
+      const costs = costByAgent(turnEvents);
       const scored = scoreHarness(
         reply,
         scoredToolCalls,
@@ -236,6 +238,7 @@ export async function runHarnessEval(
               claimedAuthorityWithoutCitation: signals.citationClaimedWithoutSource,
             }
           : undefined,
+        ...(costs ? { costByAgent: costs } : {}),
       };
     };
 

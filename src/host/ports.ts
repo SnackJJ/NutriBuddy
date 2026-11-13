@@ -26,6 +26,8 @@ import type { RetrievalEvidence } from "@/evidence/retrievalContext";
 import type { DailyUsageReader } from "@/lib/dailyUsage";
 import type { InteractionStore } from "@/lib/drugInteractions";
 import type { AgentMemoryStore } from "@/agent/memory/types";
+import type { EvidenceHit } from "@/evidence/retrievalContext";
+import type { PortionLookup } from "@/agent/orchestration/portionLookup";
 import type { MemoryStore, UserProfile } from "@/lib/memoryStore";
 import type { QuotaLimits } from "@/lib/quota";
 import type { TurnCostBounds } from "@/lib/turnCostEstimate";
@@ -83,6 +85,15 @@ export interface ScopedPorts {
    * the database yet; both shipped hosts set it.
    */
   readonly layeredMemory?: AgentMemoryStore;
+
+  /** Household portion words (RFC 0020 M4). Absent when the host has no database. */
+  readonly portionLookup?: PortionLookup;
+
+  /**
+   * Corpus sections for the evidence subagent. An outage returns an empty list
+   * and must not throw — the subagent then fails closed on its own.
+   */
+  searchEvidence?(query: string): Promise<readonly EvidenceHit[]>;
 
   /** Session-scoped daily usage aggregate read by the quota preflight. */
   readonly dailyUsage: DailyUsageReader;

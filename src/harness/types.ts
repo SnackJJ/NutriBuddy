@@ -220,6 +220,11 @@ export interface TerminalResult {
    * Carries clickable candidates so the UI never parses toolResult prose.
    */
   readonly resolverMiss?: import("../lib/resolverMiss").ResolverMissProjection;
+  /**
+   * Subagent artifacts for this turn (RFC 0020 M4): a meal proposal, citations,
+   * or a plan. The turn attaches every artifact the turn stored.
+   */
+  readonly artifacts?: readonly import("../agent/orchestration/artifacts").StoredArtifact[];
 }
 
 /**

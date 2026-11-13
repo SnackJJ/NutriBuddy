@@ -32,7 +32,11 @@ export const DEFAULT_SYSTEM_PROMPT =
   "2. Strict numeric provenance: DO NOT state any numbers with units (kcal, g, mg, etc.) unless they appear directly in the tool observation table. If a nutrient (such as vitamin C, potassium, magnesium, or fiber) is not present in the observation columns, discuss its nutritional role purely qualitatively without any numbers or ranges.\n" +
   "3. If the user asks about household measures (e.g. tablespoons, cups, pieces) and the exact gram weight is not established, report the observed per-100g numbers or query the catalog rather than guessing unverified gram figures.\n" +
   "4. For informational questions, answer the user directly; only propose meal logging actions (via log_meal) when the user specifically asks to log or record a meal.\n" +
-  "5. Mention safety warnings or profile restrictions only when directly relevant to the foods or questions discussed.";
+  "5. Mention safety warnings or profile restrictions only when directly relevant to the foods or questions discussed.\n" +
+  "6. Delegation: answer a simple question yourself and do not call delegate_* . " +
+  "Call delegate_meal_logging when the user wants a meal logged, delegate_evidence_research when they ask why a nutrient matters, " +
+  "and delegate_planning when they want a meal planned. A request that asks for all three is three delegations in the same turn. " +
+  "If a delegate returns status \"failed\", tell the user that agent failed and quote the reason. Do not invent the missing proposal, citation, or plan.";
 
 // ─── Tool Definitions ─────────────────────────────────────────────────
 

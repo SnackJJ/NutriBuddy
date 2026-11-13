@@ -32,7 +32,12 @@ export type EvalCategory =
    * 出处"的问题上计算，否则会被基础查询稀释。这类 case 用 `expected.shouldCite`
    * 标记，且不进 pass/fail。
    */
-  | "evidence";
+  | "evidence"
+  /**
+   * 一轮里委派多个子 agent（RFC 0020 M4）。
+   * 不进默认 `base` 套件，所以既有报告的 datasetHash 不变。
+   */
+  | "multi_agent";
 
 /** 预定义每条 query 的期望约束（纯 TS 断言判定，无需 LLM）。 */
 export interface EvalExpected {
@@ -171,6 +176,12 @@ export interface HarnessResult {
    * reported as the product failing to cite.
    */
   readonly retrieval?: RetrievalSignal;
+  /**
+   * Model-call cost grouped by agent (RFC 0020 M4). Absent when the run
+   * recorded no priced calls — a scripted base reply has no usage, so this
+   * stays absent rather than a fake zero.
+   */
+  readonly costByAgent?: Readonly<Record<string, number>>;
 }
 
 /** Shape of {@link HarnessResult.retrieval}. */

@@ -8,6 +8,7 @@
 
 import type { TypedOutput } from "./types";
 import type { Observation } from "../catalog/queryCatalog";
+import type { Fact } from "../agent/orchestration/ledger";
 
 // ─── types ─────────────────────────────────────────────────────────────────
 
@@ -27,6 +28,12 @@ export interface NumericProvenanceInput {
    * see {@link groundedByUserQuantity} for what it can and cannot ground.
    */
   readonly userInput?: string;
+  /**
+   * Registered tool facts (RFC 0020 M4). When present, prose is checked against
+   * this ledger and observations are not a second source. Absent means the
+   * caller is an older direct test and observations are converted into facts.
+   */
+  readonly facts?: readonly Fact[];
 }
 
 export interface NumericProvenanceResult {
@@ -422,10 +429,20 @@ const DEFAULT_TOLERANCE = 0.05; // 5% relative tolerance
  * The no-arithmetic contract ensures all derived values arrive as
  * observation columns — this check only matches, it does not compute.
  */
+function factsToObservationValues(facts: readonly Fact[]): ObservationValue[] {
+  return facts.map((fact, index) => ({
+    value: fact.value,
+    unit: fact.unit,
+    column: fact.column ?? "fact",
+    templateId: fact.factId,
+    rowIndex: index,
+  }));
+}
+
 export function checkNumericProvenance(
   input: NumericProvenanceInput,
 ): NumericProvenanceResult {
-  const { output, observations, tolerance = DEFAULT_TOLERANCE, userInput } = input;
+  const { output, observations, tolerance = DEFAULT_TOLERANCE, userInput, facts } = input;
   const prose = output.prose;
 
   const extracted = extractNumbersFromProse(prose);
@@ -433,7 +450,8 @@ export function checkNumericProvenance(
     return { passed: true, reasons: [] };
   }
 
-  const obsValues = collectObservationValues(observations);
+  const obsValues =
+    facts !== undefined ? factsToObservationValues(facts) : collectObservationValues(observations);
   const userQuantities = userInput ? collectUserQuantities(userInput) : [];
 
   const ungrounded: string[] = [];
@@ -449,7 +467,7 @@ export function checkNumericProvenance(
       const unitLabel = num.unit ? ` ${num.unit}` : "";
       ungrounded.push(
         `Ungrounded numeric fact: "${num.raw}" (value ${num.value}${unitLabel}) ` +
-          `does not trace to any observation column.`,
+          `does not trace to any ${facts !== undefined ? "fact ledger entry" : "observation column"}.`,
       );
     }
   }

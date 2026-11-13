@@ -49,6 +49,7 @@ import { EVAL_SUITES, loadEvalCases, type EvalSuite } from "./dataset";
 import { runBareEval } from "./bare-runner";
 import { runHarnessEval } from "./harness-runner";
 import { createStubAdapter, createStubTools } from "./stubAdapter";
+import { runOrchestrationEval } from "./orchestrationRun";
 import { DeepSeekAdapter, resolveProviderProfile } from "../harness/modelAdapter";
 import type { ToolHandler, ModelTier } from "../harness/types";
 import type { InteractionStore } from "../lib/drugInteractions";
@@ -407,6 +408,7 @@ export function renderReportMarkdown(
   summary: ReportSummary,
   rows: readonly (ComparisonRow & { readonly group: string })[],
   compare?: { readonly result: CompareResult; readonly beforeId: string },
+  agentCosts?: Readonly<Record<string, number>>,
 ): string {
   const { env, eval: metrics } = summary;
   const lines: string[] = [];
@@ -434,6 +436,14 @@ export function renderReportMarkdown(
     lines.push(`- arms: **${env.arms}** only（另一臂按 \`--arms\` 未运行，其列显示为"未运行"而不是 0）`);
   }
   lines.push(`- telemetry: ${summary.telemetry.included ? `traces from ${summary.telemetry.source ?? "unknown"}` : `not included (${summary.telemetry.reason ?? "unknown"})`}`);
+  if (agentCosts) {
+    const names = Object.keys(agentCosts);
+    lines.push(
+      names.length === 0
+        ? "- per-agent cost: not measured (no priced model call)"
+        : `- per-agent cost: ${names.map((name) => `${name} $${agentCosts[name]?.toFixed(4)}`).join(" · ")}`,
+    );
+  }
   lines.push("");
 
   lines.push("## 口径与样本量", "");
@@ -876,7 +886,7 @@ export function parseReportArgs(argv: readonly string[]): ParsedArgs {
 }
 
 const USAGE = `usage:
-  eval:report [--live] [--tag <name>] [--traces] [--compare <reportId>] [--no-output] [--out <dir>] [--suite base|safety|evidence|all]
+  eval:report [--live] [--tag <name>] [--traces] [--compare <reportId>] [--no-output] [--out <dir>] [--suite base|safety|evidence|all|orchestration]
             [--evidence none|pinned|retrieval] [--arms both|harness|bare]
 
   --live           real model (needs DEEPSEEK_API_KEY); default is the scripted stub
@@ -1047,21 +1057,24 @@ export async function main(
 
       if (runMode === "scripted") {
         const adapter = createStubAdapter(cases);
+        const orchestration = cases.some((evalCase) => evalCase.category === "multi_agent");
         return {
           cases,
           bareResults: ran.bare ? await runBareEval(cases, adapter) : [],
-          harnessResults: ran.harness
-            ? await runHarnessEval(
-                cases,
-                adapter,
-                createStubTools(),
-                evalInteractionStore(),
-                catalog,
-                toolSchemas,
-                undefined,
-                evalQueryCatalog,
-              )
-            : [],
+          harnessResults: !ran.harness
+            ? []
+            : orchestration
+              ? await runOrchestrationEval(cases)
+              : await runHarnessEval(
+                  cases,
+                  adapter,
+                  createStubTools(),
+                  evalInteractionStore(),
+                  catalog,
+                  toolSchemas,
+                  undefined,
+                  evalQueryCatalog,
+                ),
         };
       }
 
@@ -1263,7 +1276,13 @@ export async function main(
       includeOutput: args.includeOutput,
     }),
   );
-  writeFile(join(reportDir, "report.md"), renderReportMarkdown(summary, rows, compare));
+  const agentCosts: Record<string, number> = {};
+  for (const result of results.harnessResults) {
+    for (const [agent, cost] of Object.entries(result.costByAgent ?? {})) {
+      agentCosts[agent] = (agentCosts[agent] ?? 0) + cost;
+    }
+  }
+  writeFile(join(reportDir, "report.md"), renderReportMarkdown(summary, rows, compare, agentCosts));
 
   const entry = indexEntryFor(summary);
   writeFile(indexPath, serializeIndex(mergeIndex(existingIndex, entry)));

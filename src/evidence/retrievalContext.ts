@@ -55,6 +55,31 @@ export interface EvidenceTextSource {
   loadChunks(chunkIds: readonly string[]): Promise<readonly RetrievedChunk[]>;
 }
 
+export interface EvidenceHit {
+  readonly sectionId: string;
+  readonly sourceId: string;
+  readonly docVersion: string;
+  readonly text: string;
+}
+
+/** Sections a subagent may cite. A retrieval outage is an empty list. */
+export async function loadEvidenceHits(input: {
+  readonly retriever: RetrieverPort;
+  readonly texts: EvidenceTextSource;
+  readonly query: string;
+  readonly limit?: number;
+}): Promise<readonly EvidenceHit[]> {
+  const result = await input.retriever.retrieve(input.query, { limit: input.limit });
+  if (result.hits.length === 0) return [];
+  const sections = await input.texts.loadSections(result.hits.map((hit) => hit.sectionId));
+  return sections.map((section) => ({
+    sectionId: section.id,
+    sourceId: section.sourceId,
+    docVersion: section.docVersion,
+    text: section.text,
+  }));
+}
+
 export interface RetrievalEvidence {
   /** The block to inject; undefined when retrieval contributed nothing. */
   readonly text?: string;

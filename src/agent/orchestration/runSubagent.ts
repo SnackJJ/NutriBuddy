@@ -1,0 +1,301 @@
+// One subagent is a fresh pi agent: its own system prompt, its own tools, none
+// of the orchestrator's history. It stops by calling return_artifact. A schema
+// miss is fed back as a tool error. Running out of steps or tokens, or never
+// producing an artifact that validates, is fail-closed.
+
+import { randomUUID } from "node:crypto";
+import type { ZodType } from "zod";
+import { runWithPi } from "@/agent/runtime/piLoop";
+import { checkNumericProvenance } from "@/harness/numericProvenanceGate";
+import { Tracer } from "@/harness/tracer";
+import type { ModelAdapter, ModelTier, ModelUsage, ToolHandler, ToolSchema } from "@/harness/types";
+import type { HandlerOutcome } from "@/harness/toolOutcome";
+import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "./artifacts";
+import { registerToolFacts, withFactIds } from "./facts";
+import type { FactLedger } from "./ledger";
+
+export interface SubagentBudget {
+  readonly maxSteps: number;
+  readonly maxTokens: number;
+}
+
+export interface SubagentSpec<Artifact> {
+  readonly name: string;
+  readonly briefSchema: ZodType<unknown>;
+  readonly artifactSchema: ZodType<Artifact>;
+  readonly systemPrompt: string;
+  readonly tools: ReadonlyMap<string, ToolHandler>;
+  readonly toolSchemas: readonly ToolSchema[];
+  readonly tier: ModelTier;
+  readonly budget: SubagentBudget;
+  /** Extra check after zod. Return a reason to reject the artifact. */
+  readonly validate?: (artifact: Artifact, ledger: FactLedger) => Promise<string | null> | string | null;
+}
+
+export interface ChildModelCall {
+  readonly agent: string;
+  readonly spanId: string;
+  readonly parentSpanId: string;
+  readonly model: ModelTier;
+  readonly thinking: boolean;
+  readonly latencyMs: number;
+  readonly costUsd: number | null;
+  readonly usage: ModelUsage | null;
+}
+
+export type SubagentResult =
+  | {
+      readonly status: "ok";
+      readonly artifactId: string;
+      readonly summary: string;
+      readonly factIds: readonly string[];
+      readonly childModelCalls: readonly ChildModelCall[];
+    }
+  | {
+      readonly status: "failed";
+      readonly reason: string;
+      readonly childModelCalls: readonly ChildModelCall[];
+    };
+
+export interface SubagentContext {
+  readonly adapter: ModelAdapter;
+  readonly ledger: FactLedger;
+  readonly parentSpanId: string;
+  readonly artifacts: ArtifactStore;
+  readonly userId?: string;
+}
+
+const RETURN_ARTIFACT = "return_artifact";
+
+function estimateTokens(messages: readonly { content?: string }[]): number {
+  const chars = messages.reduce((sum, message) => sum + (message.content?.length ?? 0), 0);
+  return Math.max(1, Math.ceil(chars / 4));
+}
+
+function budgetAdapter(inner: ModelAdapter, maxTokens: number, used: { n: number; hit: boolean }): ModelAdapter {
+  return {
+    generate: async (request) => {
+      if (used.n >= maxTokens) {
+        used.hit = true;
+        return { content: "", stop: true, finishReason: "length" };
+      }
+      const response = await inner.generate(request);
+      used.n += response.usage?.totalTokens ?? estimateTokens(request.messages);
+      if (used.n > maxTokens) used.hit = true;
+      return response;
+    },
+  };
+}
+
+function recordingTool(
+  name: string,
+  handler: ToolHandler,
+  ledger: FactLedger,
+  agent: string,
+  spanId: string,
+): ToolHandler {
+  return async (args) => {
+    const outcome = await handler(args);
+    const facts = registerToolFacts(ledger, name, args, outcome, { agent, spanId });
+    return withFactIds(outcome, facts);
+  };
+}
+
+function readChildCalls(tracer: Tracer, agent: string, spanId: string, parentSpanId: string): ChildModelCall[] {
+  const calls: ChildModelCall[] = [];
+  for (const event of tracer.events()) {
+    if (event.type !== "model_call_usage") continue;
+    try {
+      const parsed = JSON.parse(event.payload) as ChildModelCall;
+      if (typeof parsed.latencyMs !== "number" || (parsed.model !== "flash" && parsed.model !== "pro")) {
+        continue;
+      }
+      calls.push({
+        agent,
+        spanId,
+        parentSpanId,
+        model: parsed.model,
+        thinking: parsed.thinking === true,
+        latencyMs: parsed.latencyMs,
+        costUsd: typeof parsed.costUsd === "number" ? parsed.costUsd : null,
+        usage: parsed.usage ?? null,
+      });
+    } catch {
+      // A trace line that is not the usage payload is not a cost row.
+    }
+  }
+  return calls;
+}
+
+function factIdsIn(value: unknown, into: string[]): void {
+  if (Array.isArray(value)) {
+    for (const item of value) factIdsIn(item, into);
+    return;
+  }
+  if (typeof value !== "object" || value === null) return;
+  const record = value as Record<string, unknown>;
+  if (Array.isArray(record.factIds)) {
+    for (const id of record.factIds) {
+      if (typeof id === "string") into.push(id);
+    }
+  }
+  for (const child of Object.values(record)) factIdsIn(child, into);
+}
+
+function proseOf(artifact: unknown): string {
+  if (typeof artifact !== "object" || artifact === null) return "";
+  const record = artifact as Record<string, unknown>;
+  const chunks: string[] = [];
+  if (typeof record.summary === "string") chunks.push(record.summary);
+  if (typeof record.detail === "string") chunks.push(record.detail);
+  const items = record.items;
+  if (Array.isArray(items)) {
+    for (const item of items) {
+      if (typeof item === "object" && item !== null && typeof (item as { detail?: unknown }).detail === "string") {
+        chunks.push((item as { detail: string }).detail);
+      }
+    }
+  }
+  const claims = record.claims;
+  if (Array.isArray(claims)) {
+    for (const claim of claims) {
+      if (typeof claim === "object" && claim !== null && typeof (claim as { text?: unknown }).text === "string") {
+        chunks.push((claim as { text: string }).text);
+      }
+    }
+  }
+  return chunks.join("\n");
+}
+
+export async function runSubagent<Artifact>(
+  spec: SubagentSpec<Artifact>,
+  brief: unknown,
+  ctx: SubagentContext,
+): Promise<SubagentResult> {
+  const spanId = randomUUID();
+  const parsedBrief = spec.briefSchema.safeParse(brief);
+  if (!parsedBrief.success) {
+    return { status: "failed", reason: `brief rejected: ${parsedBrief.error.message}`, childModelCalls: [] };
+  }
+
+  const used = { n: 0, hit: false };
+  const tracer = new Tracer();
+  let accepted: Artifact | undefined;
+  const tools = new Map<string, ToolHandler>();
+  for (const [name, handler] of spec.tools) {
+    tools.set(name, recordingTool(name, handler, ctx.ledger, spec.name, spanId));
+  }
+  const returnArtifact: ToolHandler = async (args) => {
+    const parsed = spec.artifactSchema.safeParse(args);
+    if (!parsed.success) {
+      const outcome: HandlerOutcome = {
+        kind: "typed_error",
+        message: parsed.error.issues.map((issue) => issue.message).join("; "),
+        data: null,
+      };
+      return outcome;
+    }
+    const prose = proseOf(parsed.data);
+    const ids: string[] = [];
+    factIdsIn(parsed.data, ids);
+    const numeric = checkNumericProvenance({
+      output: { prose, foodRefs: [], ruleRefs: [] },
+      observations: [],
+      facts: ctx.ledger.all().filter((fact) => ids.includes(fact.factId)),
+    });
+    if (!numeric.passed) {
+      return {
+        kind: "typed_error",
+        message: numeric.reasons.join(" "),
+        data: null,
+      } satisfies HandlerOutcome;
+    }
+    const extra = spec.validate ? await spec.validate(parsed.data, ctx.ledger) : null;
+    if (extra) {
+      return { kind: "typed_error", message: extra, data: null } satisfies HandlerOutcome;
+    }
+    accepted = parsed.data;
+    return { kind: "ok", data: { accepted: true } } satisfies HandlerOutcome;
+  };
+  tools.set(RETURN_ARTIFACT, returnArtifact);
+
+  const toolList = [...spec.toolSchemas.map((schema) => schema.function.name), RETURN_ARTIFACT].join(", ");
+  const systemPrompt = `${spec.systemPrompt}\nTools: ${toolList}\nFinish by calling return_artifact. Do not call submit_answer.`;
+
+  try {
+    const gen = runWithPi({
+      userInput: JSON.stringify(parsedBrief.data),
+      adapter: budgetAdapter(ctx.adapter, spec.budget.maxTokens, used),
+      tracer,
+      systemPrompt,
+      tier: spec.tier,
+      thinking: false,
+      maxSteps: spec.budget.maxSteps,
+      tools,
+      toolSchemas: [
+        ...spec.toolSchemas,
+        {
+          type: "function",
+          function: {
+            name: RETURN_ARTIFACT,
+            description: "Return the validated artifact and stop.",
+            parameters: { type: "object", additionalProperties: true },
+          },
+        },
+      ],
+      terminateTool: RETURN_ARTIFACT,
+      agent: spec.name,
+      spanId,
+      parentSpanId: ctx.parentSpanId,
+      userId: ctx.userId,
+    });
+    let next = await gen.next();
+    while (!next.done) next = await gen.next();
+  } catch (error) {
+    return {
+      status: "failed",
+      reason: error instanceof Error ? error.message : String(error),
+      childModelCalls: readChildCalls(tracer, spec.name, spanId, ctx.parentSpanId),
+    };
+  }
+
+  const childModelCalls = readChildCalls(tracer, spec.name, spanId, ctx.parentSpanId);
+  if (accepted === undefined) {
+    const reason = used.hit
+      ? `${spec.name} failed: token budget exceeded`
+      : `${spec.name} failed: no valid artifact within ${spec.budget.maxSteps} steps`;
+    return { status: "failed", reason, childModelCalls };
+  }
+
+  const ids: string[] = [];
+  factIdsIn(accepted, ids);
+  const summaryRecord = accepted as unknown;
+  const summary =
+    typeof summaryRecord === "object" &&
+    summaryRecord !== null &&
+    typeof (summaryRecord as { summary?: unknown }).summary === "string"
+      ? (summaryRecord as { summary: string }).summary
+      : spec.name;
+  const artifactId = randomUUID();
+  const stored: StoredArtifact = {
+    artifactId,
+    agent: spec.name,
+    summary,
+    payload: JSON.parse(
+      JSON.stringify({ ...(accepted as object), kind: kindOf(spec.name), artifactId }),
+    ) as StoredArtifact["payload"],
+  };
+  ctx.artifacts.put(stored);
+  return { status: "ok", artifactId, summary, factIds: ids, childModelCalls };
+}
+
+function kindOf(name: string): string {
+  if (name === "meal_logger") return "meal_proposal";
+  if (name === "evidence_researcher") return "evidence";
+  if (name === "planner") return "plan";
+  return name;
+}
+
+export function emptyArtifactStore(): ArtifactStore {
+  return createArtifactStore();
+}

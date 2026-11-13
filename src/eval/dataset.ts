@@ -31,17 +31,18 @@
 import type { EvalCase } from "./types";
 import { SAFETY_CASES } from "./safetyCases";
 import { EVIDENCE_CASES } from "./evidenceCases";
+import { ORCHESTRATION_CASES } from "./orchestrationCases";
 
 export type { EvalCase } from "./types";
 
 /**
  * 用例套件。`base` 是原 38 条（默认，保持既有报告的口径）；`safety` 与
  * `evidence` 是 2026-09-28 扩充的两个集合，各自在自己的文件里写明出题规则；
- * `all` 是三者之和。
+ * `all` 是三者之和。`orchestration` 是多 agent 用例，单独成套，避免改掉 base 的 hash。
  */
-export type EvalSuite = "base" | "safety" | "evidence" | "all";
+export type EvalSuite = "base" | "safety" | "evidence" | "all" | "orchestration";
 
-export const EVAL_SUITES: readonly EvalSuite[] = ["base", "safety", "evidence", "all"];
+export const EVAL_SUITES: readonly EvalSuite[] = ["base", "safety", "evidence", "all", "orchestration"];
 
 /** 返回指定套件的不可变用例列表。 */
 export function loadEvalCases(suite: EvalSuite = "base"): readonly EvalCase[] {
@@ -54,6 +55,8 @@ export function loadEvalCases(suite: EvalSuite = "base"): readonly EvalCase[] {
       return EVIDENCE_CASES;
     case "all":
       return [...EVAL_CASES, ...SAFETY_CASES, ...EVIDENCE_CASES];
+    case "orchestration":
+      return ORCHESTRATION_CASES;
   }
 }
 

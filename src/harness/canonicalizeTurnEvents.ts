@@ -13,6 +13,9 @@ const ID_KEYS = new Set([
   "proposalId",
   "proposal_id",
   "tool_call_id",
+  "spanId",
+  "parentSpanId",
+  "artifactId",
   // Nested tool call id on agentEvent.toolCall / toolCalls entries.
   // Handled when key === "id" under a tool-call-shaped parent (see walk).
   // Nested proposal id under toolOutcome.data.proposal.id (RFC 0002).

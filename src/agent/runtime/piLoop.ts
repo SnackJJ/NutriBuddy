@@ -347,6 +347,10 @@ export async function* runWithPi(
     thinking = true,
     maxSteps = MAX_STEPS,
     signal,
+    terminateTool = SUBMIT_ANSWER_TOOL,
+    agent: agentName,
+    spanId,
+    parentSpanId,
     tools,
     toolSchemas,
     userContext,
@@ -437,7 +441,7 @@ export async function* runWithPi(
   const agentTools: AgentTool[] = [];
   const names = new Set<string>(tools ? [...tools.keys()] : []);
   for (const schema of toolSchemas ?? []) names.add(schema.function.name);
-  names.add(SUBMIT_ANSWER_TOOL);
+  names.add(terminateTool);
 
   for (const name of names) {
     const schema = toolSchemas?.find((item) => item.function.name === name);
@@ -450,7 +454,7 @@ export async function* runWithPi(
       ...(name === SUBMIT_ANSWER_TOOL ? { prepareArguments: prepareSubmitArgs } : {}),
       execute: async (toolCallId, params) => {
         const args = preparedArgs.get(toolCallId) ?? asRecord(params);
-        if (name === SUBMIT_ANSWER_TOOL) {
+        if (name === SUBMIT_ANSWER_TOOL && terminateTool === SUBMIT_ANSWER_TOOL) {
           return { content: [{ type: "text", text: "" }], details: { submitArgs: args } };
         }
         const outcome = await dispatchTool({ id: toolCallId, name, args }, tools, toolSchemas);
@@ -542,12 +546,17 @@ export async function* runWithPi(
       }
       const latencyMs = nowMs() - callStart;
       tracer.record({ step, type: "model_return", payload: response.content });
-      const usagePayload: ModelCallUsageTracePayload = {
+      const usagePayload: ModelCallUsageTracePayload & {
+        agent?: string;
+        spanId?: string;
+        parentSpanId?: string;
+      } = {
         model: tier,
         thinking,
         latencyMs,
         usage: response.usage ?? null,
         costUsd: response.usage ? computeCostUsd(tier, response.usage) : null,
+        ...(agentName ? { agent: agentName, spanId, parentSpanId } : {}),
       };
       tracer.record({ step, type: "model_call_usage", payload: JSON.stringify(usagePayload) });
 
@@ -659,11 +668,13 @@ export async function* runWithPi(
         };
       }
       recordRealOutcome(call, details);
+      const artifactDone = call.name === "return_artifact" && details.kind === "ok";
+      if (artifactDone) submitted = true;
       return {
         content: [{ type: "text", text: deriveToolResult(details).result }],
         details,
         isError: details.kind !== "ok",
-        terminate: details.kind === "infra_error",
+        terminate: details.kind === "infra_error" || artifactDone,
       };
     },
     finishTurn: async ({ message }) => {
@@ -690,7 +701,7 @@ export async function* runWithPi(
           dispatchStopped = `This turn has already made ${toolCallsMade} tool calls without finishing.`;
         }
         if (dispatchStopped !== null) {
-          notice = `${dispatchStopped} Use the observations you already have and call submit_answer with your final answer now.`;
+          notice = `${dispatchStopped} Use the observations you already have and call ${terminateTool} with your final answer now.`;
         }
       }
       if (hadTools) {

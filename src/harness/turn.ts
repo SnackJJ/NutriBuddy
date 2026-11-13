@@ -16,6 +16,9 @@ import type {
 } from "./types";
 import type { TraceEvent } from "./tracer";
 import { checkNumericProvenance } from "./numericProvenanceGate";
+import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "../agent/orchestration/artifacts";
+import { registerObservationFacts } from "../agent/orchestration/facts";
+import { createFactLedger, type Fact, type FactLedger } from "../agent/orchestration/ledger";
 import { checkAdvisoryStructure, type Conflict } from "./advisoryGate";
 import {
   checkPostGate,
@@ -78,8 +81,12 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
  * and `TurnStartEvent.evidenceSet`. Both are additive, so a reader of 1.9.0
  * events stays correct — which is the point of the minor bump and the reason the
  * new fields land *before* the assertions that use them.
+ *
+ * 1.15.0 adds optional `agent`, `spanId`, and `parentSpanId` on every event
+ * (RFC 0020 M4). A turn that does not delegate omits them. `turn_end.result`
+ * may also carry `artifacts`.
  */
-export const SCHEMA_VERSION = "1.14.0";
+export const SCHEMA_VERSION = "1.15.0";
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CONFIRM_PORTS_INCOMPLETE = "confirm_ports_incomplete";
 
@@ -205,6 +212,10 @@ export interface TurnPorts extends Omit<RunTurnInput, "userInput"> {
    * crash reply is never the place to leak adapter or database internals.
    */
   readonly crashReply?: (error: unknown) => string | undefined;
+  /** Shared fact ledger (RFC 0020 M4). Created for the turn when absent. */
+  readonly ledger?: FactLedger;
+  /** Artifacts returned by subagents. Cleared at the start of each attempt. */
+  readonly artifacts?: ArtifactStore;
 }
 
 /**
@@ -255,6 +266,10 @@ export interface TurnEvent {
   readonly type: string;
   readonly seq: number;
   readonly timestamp: string;
+  /** Hierarchical trace (RFC 0020 M4). Omitted when the turn does not set a span. */
+  readonly agent?: string;
+  readonly spanId?: string;
+  readonly parentSpanId?: string;
 }
 
 /** Gate checkpoints along the turn lifecycle (issue #34). */
@@ -393,7 +408,7 @@ export type TurnResult = TerminalResult;
 
 export type TurnEventHandler = (event: AnyTurnEvent) => void;
 
-type EventMetadata = Pick<TurnEvent, "schema" | "seq" | "timestamp">;
+type EventMetadata = Pick<TurnEvent, "schema" | "seq" | "timestamp" | "agent" | "spanId" | "parentSpanId">;
 type NextEventMetadata = () => EventMetadata;
 type GateVerdictEventDetails = Pick<
   TurnGateVerdictEvent,
@@ -404,13 +419,19 @@ type CommitGateVerdict = Omit<GateVerdictEventDetails, "checkpoint">;
 const PRE_GATE_INPUT_CHECK = "pre_gate_input_check";
 const COMMIT_GATE_CHECK = "commit_gate_check";
 
-function createEventMetadata(clock: Clock): NextEventMetadata {
+function createEventMetadata(
+  clock: Clock,
+  span?: { readonly agent?: string; readonly spanId?: string; readonly parentSpanId?: string },
+): NextEventMetadata {
   let seq = 0;
 
   return () => ({
     schema: SCHEMA_VERSION,
     seq: seq++,
     timestamp: clock().toISOString(),
+    ...(span?.agent ? { agent: span.agent } : {}),
+    ...(span?.spanId ? { spanId: span.spanId } : {}),
+    ...(span?.parentSpanId ? { parentSpanId: span.parentSpanId } : {}),
   });
 }
 
@@ -925,12 +946,23 @@ function createNumericProvenanceCheck(
   output: TypedOutput,
   observations: readonly Observation[],
   userInput: string,
+  facts?: readonly Fact[],
 ): OutputGateCheck {
   // The utterance rides along so a portion the user stated ("about 150g") can
   // be said back without counting as invented (live d1).
-  const check = checkNumericProvenance({ output, observations, userInput });
-  const passEvidence =
-    observations.length > 0
+  // When `facts` is passed, the ledger is the only source. Observations are
+  // registered into that ledger before this runs.
+  const check = checkNumericProvenance({
+    output,
+    observations,
+    userInput,
+    ...(facts ? { facts } : {}),
+  });
+  const passEvidence = facts
+    ? facts.length > 0
+      ? "All numeric facts trace to the fact ledger"
+      : "No facts in the ledger — numeric gate skipped"
+    : observations.length > 0
       ? "All numeric facts trace to observations"
       : "No observations to check — numeric gate skipped";
 
@@ -1058,6 +1090,7 @@ function collectOutputGateChecks(
   conflicts: readonly Conflict[],
   catalog: Catalog | undefined,
   userInput: string,
+  facts?: readonly Fact[],
 ): OutputGateCheck[] {
   const checks: OutputGateCheck[] = [];
   const lexicalCheck = createLexicalBackstopCheck(
@@ -1082,7 +1115,7 @@ function collectOutputGateChecks(
   }
 
   checks.push(
-    createNumericProvenanceCheck(result.output, observations, userInput),
+    createNumericProvenanceCheck(result.output, observations, userInput, facts),
     createAdvisoryStructureCheck(result.output, conflicts),
   );
   return checks;
@@ -1305,20 +1338,37 @@ async function* runUtteranceTurn(
 ): AsyncGenerator<AnyTurnEvent, UtteranceTurnOutput, undefined> {
   const observations = [...(ports.observations ?? [])];
   const conflicts = ports.conflicts ?? [];
+  const ledger = ports.ledger ?? createFactLedger();
+  const artifacts = ports.artifacts ?? createArtifactStore();
+  const factScope = {
+    agent: ports.agent ?? "orchestrator",
+    spanId: ports.spanId ?? "turn",
+  };
+  for (const observation of observations) {
+    registerObservationFacts(ledger, observation, { ...factScope, source: "query_catalog" });
+  }
   let result: TurnResult | undefined;
+  let failedReasons: string[] = [];
   let lastWriteProposalData: WriteProposalData | undefined;
   let lastResolverMiss: ResolverMissProjection | undefined;
   let lastLogMealActArgs: Readonly<Record<string, unknown>> | undefined;
   let outputGateFailReasons: readonly string[] = [];
+  let proposalFactIds: string[] = [];
 
   for (let attempt = 0; attempt <= MAX_OUTPUT_GATE_RETRIES; attempt++) {
     // RFC 0004: do not leak resolver miss from a blocked attempt into a later retry.
     lastResolverMiss = undefined;
     lastWriteProposalData = undefined;
     lastLogMealActArgs = undefined;
+    if (proposalFactIds.length > 0) {
+      ledger.drop(proposalFactIds);
+      proposalFactIds = [];
+    }
     // Per attempt, like the proposal itself: a blocked attempt's proposal is not
     // the one this attempt's answer describes, so its figures must not ground it.
     const proposalObservations: Observation[] = [];
+    failedReasons = [];
+    artifacts.clear();
 
     const history: ChatMessage[] = [...(ports.history ?? [])];
 
@@ -1402,14 +1452,45 @@ async function* runUtteranceTurn(
           outcome.observation
         ) {
           observations.push(outcome.observation);
+          registerObservationFacts(ledger, outcome.observation, {
+            ...factScope,
+            source: "query_catalog",
+          });
         }
 
         if (outcome.kind === "ok" && outcome.name === "log_meal") {
           lastWriteProposalData = parseWriteProposalData(outcome.data);
           lastResolverMiss = undefined;
           if (lastWriteProposalData) {
-            proposalObservations.push(proposalObservation(lastWriteProposalData));
+            const observed = proposalObservation(lastWriteProposalData);
+            proposalObservations.push(observed);
+            const registered = registerObservationFacts(ledger, observed, {
+              ...factScope,
+              source: "log_meal",
+            });
+            proposalFactIds.push(...registered.map((fact) => fact.factId));
           }
+        }
+
+        if (outcome.kind === "ok" && outcome.name.startsWith("delegate_")) {
+          const childCalls = readChildModelCalls(outcome.data);
+          for (const call of childCalls) {
+            yield {
+              ...nextMetadata(),
+              type: "model_call",
+              step: next.value.step,
+              model: call.model,
+              thinking: call.thinking,
+              latencyMs: call.latencyMs,
+              ...(call.usage ? { usage: call.usage } : {}),
+              ...(typeof call.costUsd === "number" ? { costUsd: call.costUsd } : {}),
+              agent: call.agent,
+              spanId: call.spanId,
+              parentSpanId: call.parentSpanId,
+            };
+          }
+          const reason = readDelegateFailure(outcome.data);
+          if (reason) failedReasons.push(reason);
         }
 
         if (outcome.kind === "typed_miss" && outcome.name === "log_meal") {
@@ -1482,6 +1563,7 @@ async function* runUtteranceTurn(
       conflicts,
       ports.catalog,
       input.content,
+      ledger.all(),
     );
 
     // ── Tier-2: authority claimed, evidence absent (RFC 0011 §3.6) ────
@@ -1530,11 +1612,115 @@ async function* runUtteranceTurn(
     break;
   }
 
+  const finished = attachArtifacts(quoteFailedDelegates(result!, failedReasons), artifacts.list());
+  const clock = ports.clock ?? (() => new Date());
   return {
-    result: result!,
-    writeProposal: lastWriteProposalData,
+    result: finished,
+    writeProposal: lastWriteProposalData ?? mealProposalFromArtifacts(artifacts.list(), clock().toISOString()),
     resolverMiss: lastResolverMiss,
   };
+}
+
+function quoteFailedDelegates(result: TurnResult, reasons: readonly string[]): TurnResult {
+  const missing = [...new Set(reasons.filter((reason) => reason.length > 0 && !result.reply.includes(reason)))];
+  if (missing.length === 0) return result;
+  const extra = missing.join("\n");
+  const reply = result.reply.length > 0 ? `${result.reply}\n${extra}` : extra;
+  return {
+    ...result,
+    reply,
+    ...(result.output ? { output: { ...result.output, prose: `${result.output.prose}\n${extra}` } } : {}),
+  };
+}
+
+function attachArtifacts(result: TurnResult, artifacts: readonly StoredArtifact[]): TurnResult {
+  if (artifacts.length === 0) return result;
+  return { ...result, artifacts };
+}
+
+function readDelegateFailure(data: unknown): string | undefined {
+  if (!isRecord(data)) return undefined;
+  if (data.status !== "failed" || typeof data.reason !== "string" || data.reason.length === 0) {
+    return undefined;
+  }
+  return data.reason;
+}
+
+function readChildModelCalls(data: unknown): {
+  model: ModelTier;
+  thinking: boolean;
+  latencyMs: number;
+  costUsd: number | null;
+  usage?: ModelUsage;
+  agent: string;
+  spanId: string;
+  parentSpanId: string;
+}[] {
+  if (!isRecord(data) || !Array.isArray(data.childModelCalls)) return [];
+  const calls: {
+    model: ModelTier;
+    thinking: boolean;
+    latencyMs: number;
+    costUsd: number | null;
+    usage?: ModelUsage;
+    agent: string;
+    spanId: string;
+    parentSpanId: string;
+  }[] = [];
+  for (const item of data.childModelCalls) {
+    if (!isRecord(item)) continue;
+    if (item.model !== "flash" && item.model !== "pro") continue;
+    if (typeof item.latencyMs !== "number") continue;
+    if (typeof item.agent !== "string" || typeof item.spanId !== "string") continue;
+    if (typeof item.parentSpanId !== "string") continue;
+    const usage = parseLooseUsage(item.usage);
+    calls.push({
+      model: item.model,
+      thinking: item.thinking === true,
+      latencyMs: item.latencyMs,
+      costUsd: typeof item.costUsd === "number" ? item.costUsd : null,
+      ...(usage ? { usage } : {}),
+      agent: item.agent,
+      spanId: item.spanId,
+      parentSpanId: item.parentSpanId,
+    });
+  }
+  return calls;
+}
+
+function parseLooseUsage(value: unknown): ModelUsage | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.promptTokens !== "number" || typeof value.completionTokens !== "number") return undefined;
+  if (typeof value.totalTokens !== "number") return undefined;
+  return {
+    promptTokens: value.promptTokens,
+    completionTokens: value.completionTokens,
+    totalTokens: value.totalTokens,
+  };
+}
+
+function mealProposalFromArtifacts(
+  artifacts: readonly StoredArtifact[],
+  createdAt: string,
+): WriteProposalData | undefined {
+  for (const artifact of artifacts) {
+    if (!isRecord(artifact.payload) || artifact.payload.kind !== "meal_proposal") continue;
+    const proposals = artifact.payload.proposals;
+    if (!Array.isArray(proposals)) continue;
+    const first = proposals.find(isRecord);
+    if (!first) continue;
+    if (typeof first.proposalId !== "string" || typeof first.foodName !== "string") continue;
+    if (typeof first.portionG !== "number") continue;
+    return {
+      proposalId: first.proposalId,
+      foodName: first.foodName,
+      portionG: first.portionG,
+      mealType: typeof first.mealType === "string" ? first.mealType : "breakfast",
+      nutritionSource: "catalog",
+      createdAt,
+    };
+  }
+  return undefined;
 }
 
 function createRunTurnInput(
@@ -1569,6 +1755,10 @@ function createRunTurnInput(
     signal: ports.signal,
     tools: ports.tools,
     toolSchemas: ports.toolSchemas,
+    terminateTool: ports.terminateTool,
+    agent: ports.agent,
+    spanId: ports.spanId,
+    parentSpanId: ports.parentSpanId,
     userContext: ports.userContext,
     interactionStore: ports.interactionStore,
     queryCatalog: ports.queryCatalog,
@@ -1765,7 +1955,11 @@ async function* runTurn(
     throw new Error("turn aborted before start");
   }
 
-  const nextMetadata = createEventMetadata(ports.clock ?? (() => new Date()));
+  const nextMetadata = createEventMetadata(ports.clock ?? (() => new Date()), {
+    agent: ports.agent,
+    spanId: ports.spanId,
+    parentSpanId: ports.parentSpanId,
+  });
 
   yield createTurnStartEvent(input, ports, nextMetadata);
 

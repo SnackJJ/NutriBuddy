@@ -76,6 +76,16 @@ interface DisplayMessage {
   readonly resolverMiss?: ResolverMissProjection;
   /** Proposal lifecycle status for retained cards (RFC 0004 §6.3). */
   readonly proposalStatus?: ProposalUiStatus;
+  /** Subagent artifacts (RFC 0020 M4): proposal, citations, plan. */
+  readonly artifacts?: readonly StreamArtifact[];
+  readonly plans?: readonly { readonly label: string; readonly detail: string }[];
+}
+
+interface StreamArtifact {
+  readonly artifactId: string;
+  readonly agent: string;
+  readonly summary: string;
+  readonly payload: unknown;
 }
 
 interface ToolCallEntry {
@@ -112,6 +122,7 @@ interface StreamTerminalResult {
   readonly interactions?: readonly DrugNutrientInteraction[];
   readonly safetyNotices?: readonly ProposalSafetyNotice[];
   readonly resolverMiss?: ResolverMissProjection;
+  readonly artifacts?: readonly StreamArtifact[];
 }
 
 /** A streaming event from the /api/chat NDJSON stream (Turn Seam enriched). */
@@ -148,6 +159,7 @@ interface StreamEvent {
   readonly timestamp?: string;
   /** `turn_start` input, used to re-render the user's own message on resume. */
   readonly input?: { readonly tag?: string; readonly content?: string };
+  readonly artifacts?: readonly StreamArtifact[];
 }
 
 interface AssistantStreamState {
@@ -163,6 +175,8 @@ interface AssistantStreamState {
   interactions: DrugNutrientInteraction[];
   safetyNotices: ProposalSafetyNotice[];
   resolverMiss?: ResolverMissProjection;
+  artifacts: StreamArtifact[];
+  plans: { label: string; detail: string }[];
 }
 
 interface AssistantStreamHandlers {
@@ -181,6 +195,8 @@ function createAssistantStreamState(): AssistantStreamState {
     interactions: [],
     safetyNotices: [],
     resolverMiss: undefined,
+    artifacts: [],
+    plans: [],
   };
 }
 
@@ -368,6 +384,40 @@ function applyTerminalResult(
   if (result.resolverMiss) {
     state.resolverMiss = result.resolverMiss;
   }
+
+  const artifacts = result.artifacts ?? [];
+  if (artifacts.length > 0) {
+    state.artifacts = [...artifacts];
+    const seen = new Set(state.citations.map((citation) => citation.sectionId));
+    for (const artifact of artifacts) {
+      const payload = artifact.payload;
+      if (!payload || typeof payload !== "object") continue;
+      const record = payload as { kind?: unknown; citations?: unknown; items?: unknown };
+      if (record.kind === "evidence" && Array.isArray(record.citations)) {
+        for (const citation of record.citations) {
+          if (!citation || typeof citation !== "object") continue;
+          const row = citation as { sectionId?: unknown; sourceId?: unknown; docVersion?: unknown; quote?: unknown };
+          if (typeof row.sectionId !== "string" || seen.has(row.sectionId)) continue;
+          if (typeof row.sourceId !== "string" || typeof row.docVersion !== "string") continue;
+          seen.add(row.sectionId);
+          state.citations.push({
+            sectionId: row.sectionId,
+            sourceId: row.sourceId,
+            docVersion: row.docVersion,
+            ...(typeof row.quote === "string" ? { quote: row.quote } : {}),
+          });
+        }
+      }
+      if (record.kind === "plan" && Array.isArray(record.items)) {
+        state.plans = record.items.flatMap((item) => {
+          if (!item || typeof item !== "object") return [];
+          const row = item as { label?: unknown; detail?: unknown };
+          if (typeof row.label !== "string" || typeof row.detail !== "string") return [];
+          return [{ label: row.label, detail: row.detail }];
+        });
+      }
+    }
+  }
 }
 
 function applyAssistantStreamEvent(
@@ -496,6 +546,30 @@ function ToolBanner({ tool }: { tool: string }) {
   );
 }
 
+function mealArtifacts(artifacts: readonly StreamArtifact[] | undefined): WriteProposalData[] {
+  const cards: WriteProposalData[] = [];
+  for (const artifact of artifacts ?? []) {
+    if (!artifact.payload || typeof artifact.payload !== "object") continue;
+    const payload = artifact.payload as { kind?: unknown; proposals?: unknown };
+    if (payload.kind !== "meal_proposal" || !Array.isArray(payload.proposals)) continue;
+    for (const item of payload.proposals) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as { proposalId?: unknown; foodName?: unknown; portionG?: unknown; mealType?: unknown };
+      if (typeof row.proposalId !== "string" || typeof row.foodName !== "string") continue;
+      if (typeof row.portionG !== "number") continue;
+      cards.push({
+        proposalId: row.proposalId,
+        foodName: row.foodName,
+        portionG: row.portionG,
+        mealType: typeof row.mealType === "string" ? row.mealType : "breakfast",
+        nutritionSource: "catalog",
+        createdAt: new Date().toISOString(),
+      });
+    }
+  }
+  return cards;
+}
+
 /** A single chat message bubble. */
 function MessageBubble({
   message,
@@ -615,6 +689,37 @@ function MessageBubble({
             </ul>
           </div>
         )}
+
+        {message.plans && message.plans.length > 0 && (
+          <div className="mt-2 rounded-lg border border-gray-100 bg-white p-2">
+            <p className="text-xs font-medium text-gray-500">Plan</p>
+            <table className="mt-1 w-full text-xs text-gray-700">
+              <tbody>
+                {message.plans.map((item) => (
+                  <tr key={item.label} className="border-t border-gray-100">
+                    <td className="py-1 pr-2 font-medium">{item.label}</td>
+                    <td className="py-1">{item.detail}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {mealArtifacts(message.artifacts)
+          .filter((proposal) => proposal.proposalId !== message.proposal?.proposalId)
+          .map((proposal) => (
+          <div key={proposal.proposalId} className="mt-2">
+            <ProposalCard
+              proposal={proposal}
+              safetyNotices={[]}
+              confirming={false}
+              readOnly
+              onConfirm={() => undefined}
+              onReject={() => undefined}
+            />
+          </div>
+        ))}
 
         {/* Collapsed tool calls (click to expand) */}
         {message.toolCalls && message.toolCalls.length > 0 && (
@@ -783,6 +888,7 @@ function ProposalCard({
   onReject,
   onEditPortion,
   confirming,
+  readOnly = false,
 }: {
   proposal: WriteProposalData;
   safetyNotices: readonly ProposalSafetyNotice[];
@@ -792,6 +898,7 @@ function ProposalCard({
   /** True edit: supersede with a new proposal (not optional note). */
   onEditPortion?: (portionG: number) => void;
   confirming: boolean;
+  readOnly?: boolean;
 }) {
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -802,7 +909,7 @@ function ProposalCard({
   const stale =
     status === "stale" ||
     (status === "pending" && isProposalStale(proposal.createdAt));
-  const interactive = status === "pending" && !stale;
+  const interactive = !readOnly && status === "pending" && !stale;
   const statusLabel = stale
     ? "stale"
     : status === "committed"
@@ -1200,6 +1307,8 @@ function assistantMessageFromStreamState(
     state.stopReason === "gate_blocked" ||
     state.stopReason === "write_proposal" ||
     state.resolverMiss ||
+    state.artifacts.length > 0 ||
+    state.plans.length > 0 ||
     isRetryableStopReason(state.stopReason);
 
   if (!hasSomething) {
@@ -1232,6 +1341,8 @@ function assistantMessageFromStreamState(
     stopReason: state.stopReason || undefined,
     proposal: state.writeProposal,
     resolverMiss: state.resolverMiss,
+    artifacts: state.artifacts.length > 0 ? state.artifacts : undefined,
+    plans: state.plans.length > 0 ? state.plans : undefined,
   };
 }
 

@@ -52,9 +52,11 @@ import {
 import type { LoadedEvidence } from "../evidence/registry";
 import type { EmbeddingPort } from "../evidence/embedding";
 import {
+  loadEvidenceHits,
   loadRetrievalEvidence,
   type RetrievalEvidence,
 } from "../evidence/retrievalContext";
+import { createLocalPortionLookup } from "./stores/portionLookup";
 import {
   assertSessionSubject as assertVerifiedSessionSubject,
   type VerifiedSession,
@@ -262,6 +264,7 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
         userId: subjectId,
         embed,
       }),
+      portionLookup: createLocalPortionLookup(db, subjectId),
       dailyUsage,
 
       async createQueryRunner(target: Catalog): Promise<QueryRunner> {
@@ -304,6 +307,20 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
             createLocalMemoryStore({ db, userId: subjectId }),
           createInteractionStore: () => createLocalInteractionStore(db),
         });
+      },
+
+      async searchEvidence(query) {
+        if (!embed) return [];
+        try {
+          return await loadEvidenceHits({
+            retriever: createLocalRetriever({ db, embed }),
+            texts: createLocalEvidenceTextSource(db),
+            query,
+          });
+        } catch (err) {
+          console.error("[chat] evidence search failed", err);
+          return [];
+        }
       },
 
       async retrieveForTurn(query, sourceVersion): Promise<RetrievalEvidence> {
