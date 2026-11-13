@@ -13,15 +13,19 @@ Product prose in `docs/PRD-v2.md` is **context, not architecture**. It never win
 
 ## Principles (stable)
 
-- **Harness first**: own loop / context / memory / verification / trace; libraries only fill pipes (model call, vectors, rerank).
+- **Harness first**: own context / memory / verification / trace / orchestration; the loop is `@earendil-works/pi-agent-core` (ADR 0009), libraries fill pipes (loop, model call, vectors, rerank).
 - **Out of scope**: LangGraph/CrewAI-style frameworks; photo logging; on-device inference / RL (→ NutriMind); native app (early) — **except** the local-first desktop track in `docs/adr/0008` (Electron, Windows target; see `docs/rfc/0019`).
 - **Stack**: TypeScript; Next.js + Supabase + self-built harness.
-- **Topology**: single agent. Model chooses and narrates; facts / numbers / entities / writes are defined and checked by deterministic code.
+- **Topology**: one orchestrator + isolated-context subagents (typed brief in, typed artifact out, no agent-to-agent chat; ADR 0009). Model chooses and narrates; facts / numbers / entities / writes are defined and checked by deterministic code.
 - **Test seam**: one `turn` boundary — tagged input + injected ports → schema-versioned event stream → exactly one terminal event.
 - **Loop**: ReAct + typed query catalog (template id + typed params). No free-form SQL; no mental nutrition arithmetic.
 - **Data**: USDA FoodData Central as **snapshot ingestion**; runtime reads local catalog. Knowledge RAG: `docs/adr/0004` (**Accepted**, 2026-09-14) brings it **into scope as an evidence layer only** — it never supplies numbers, entities, or writes; V1.0 ships the registry/corpus/pinned set/citation checks, retrieval itself lands in V1.1 (`docs/rfc/0011`).
 
-## Next (V1.0 — plan in `docs/rfc/0007`)
+## Now — v2 production agent (`docs/rfc/0020`, branch `v2/production-agent`)
+
+M1 pi-agent-core loop → M2 context engine → M3 layered memory → M4 multi-agent orchestration → M5 observability/CI/README. Work rules are in RFC 0020 §0.
+
+## Previous (V1.0 — plan in `docs/rfc/0007`)
 
 Keep this list short. Prefer GitHub issues as the live backlog.
 
