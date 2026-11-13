@@ -27,7 +27,8 @@ import { routeTurn } from "../agent/orchestration/planTurn";
 import { registerObservationFacts } from "../agent/orchestration/facts";
 import {
   blankRenderedSpans,
-  formatFactLine,
+  composeFactInstructions,
+  numericRewriteHints,
   renderFactPlaceholders,
   type FactRenderMapping,
 } from "../agent/orchestration/factText";
@@ -744,8 +745,7 @@ const DIRECT_READ_TOOLS = new Set(["query_catalog", "recall_memory", "submit_ans
 
 function composeQuestion(question: string, artifacts: ArtifactStore, ledger: FactLedger): string {
   const summaries = artifacts.list().map((artifact) => `${artifact.agent}: ${artifact.summary}`).join("\n") || "(none)";
-  const facts = ledger.all().map(formatFactLine).join("\n") || "(none)";
-  return `Question:\n${question}\n\nArtifacts:\n${summaries}\n\nAvailable facts:\n${facts}`;
+  return `Question:\n${question}\n\nArtifacts:\n${summaries}\n\n${composeFactInstructions(ledger.all())}`;
 }
 
 function readToolSet(
@@ -786,15 +786,15 @@ function buildConsolidatedGateFeedback(
   facts: readonly Fact[],
   artifacts: readonly StoredArtifact[],
 ): string {
-  const factLines = facts.map(formatFactLine).join("\n") || "(none)";
+  const hints = numericRewriteHints(reasons, facts);
   const summaries =
     artifacts.map((artifact) => `${artifact.agent}: ${artifact.summary}`).join("\n") || "(none)";
   return (
     `Your response was BLOCKED by safety checks:\n${reasons.map((r) => `  - ${r}`).join("\n")}\n\n` +
     `Rewrite the answer by calling submit_answer only. No other tool is available.\n` +
-    `Write every quantity as {{fact:id}} or {{fact:id|digits}}. Do not type those digits.\n` +
+    `${composeFactInstructions(facts)}\n` +
+    (hints.length > 0 ? `${hints}\n` : "") +
     `Do not mention or recommend a blocked food or allergen.\n\n` +
-    `Available facts:\n${factLines}\n\n` +
     `Artifacts:\n${summaries}`
   );
 }

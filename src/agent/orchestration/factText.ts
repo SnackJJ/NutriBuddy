@@ -45,6 +45,74 @@ export function formatFactLine(fact: Fact): string {
   return `[${fact.factId}] ${formatFactNumber(fact.value)}${unit} (${fact.agent}: ${factLabel(fact)})`;
 }
 
+function factMeaning(fact: Fact): string {
+  const food = /food_name=([^,)]+)/.exec(fact.source)?.[1]?.trim();
+  if (food && food.length > 0) {
+    return fact.column && fact.column.length > 0 ? `${food} ${fact.column}` : food;
+  }
+  if (fact.source.startsWith("citation:")) return fact.source.slice("citation:".length);
+  const tail = fact.source.trim().split(/\s+/).pop() ?? "";
+  if (tail.length > 0 && !tail.includes("(") && tail !== fact.source.trim()) return tail;
+  if (fact.column && fact.column.length > 0) return fact.column;
+  return factLabel(fact);
+}
+
+/** Compose and rewrite lists: `[f7] 500 kcal — remaining_kcal`. */
+export function formatFactChoice(fact: Fact): string {
+  const unit = fact.unit.length > 0 ? ` ${fact.unit}` : "";
+  return `[${fact.factId}] ${formatFactNumber(fact.value)}${unit} — ${factMeaning(fact)}`;
+}
+
+/** The submit instruction and the fact list, with nothing between them. */
+export function composeFactInstructions(facts: readonly Fact[]): string {
+  const lines = facts.map(formatFactChoice).join("\n") || "(none)";
+  return `Call submit_answer. Write every quantity as {{fact:id}} from this list. Do not type the digits.\nAvailable facts:\n${lines}`;
+}
+
+const BLOCKED_VALUE = /\(value (-?\d+(?:\.\d+)?)(?: ([^)]+))?\)/;
+
+function sameValue(left: number, right: number): boolean {
+  const scale = Math.max(1, Math.abs(left), Math.abs(right));
+  return Math.abs(left - right) <= 1e-6 * scale;
+}
+
+function blockedLabel(value: number, unit: string): string {
+  const number = formatFactNumber(value);
+  return unit.length > 0 ? `${number} ${unit}` : number;
+}
+
+/**
+ * One line per blocked number. An exact value and unit names the placeholder.
+ * A same-unit neighbor is named, and the digits still have to go. No neighbor
+ * means the number has to be deleted or declined.
+ */
+export function numericRewriteHints(reasons: readonly string[], facts: readonly Fact[]): string {
+  const lines: string[] = [];
+  for (const reason of reasons) {
+    const match = BLOCKED_VALUE.exec(reason);
+    if (!match) continue;
+    const value = Number(match[1]);
+    const unit = match[2] ?? "";
+    if (!Number.isFinite(value)) continue;
+    const label = blockedLabel(value, unit);
+    const sameUnit = facts.filter((fact) => fact.unit.toLowerCase() === unit.toLowerCase());
+    if (sameUnit.length === 0) {
+      lines.push(`${label}: 删掉这个数字或说明无法给出。`);
+      continue;
+    }
+    const exact = sameUnit.filter((fact) => sameValue(fact.value, value));
+    if (exact.length > 0) {
+      lines.push(`${label}: 用 ${exact.map((fact) => `{{fact:${fact.factId}}}`).join(" 或 ")}`);
+      continue;
+    }
+    const closest = sameUnit.reduce((best, fact) =>
+      Math.abs(fact.value - value) < Math.abs(best.value - value) ? fact : best,
+    );
+    lines.push(`${label}: 最接近 ${formatFactChoice(closest)}。删掉这个数字或说明无法给出。`);
+  }
+  return lines.join("\n");
+}
+
 export function renderFactPlaceholders(prose: string, facts: readonly Fact[]): FactRenderResult {
   const byId = new Map(facts.map((fact) => [fact.factId, fact]));
   const mappings: FactRenderMapping[] = [];

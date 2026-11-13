@@ -12,7 +12,14 @@ import {
 } from "@/eval/orchestrationRun";
 
 async function run(query: string) {
-  const adapter = createOrchestrationAdapter();
+  const inner = createOrchestrationAdapter();
+  const prompts: string[] = [];
+  const adapter = {
+    generate: async (request: Parameters<typeof inner.generate>[0]) => {
+      prompts.push(request.messages.map((message) => message.content).join("\n"));
+      return inner.generate(request);
+    },
+  };
   const spanId = "span-parent";
   const fixture = createOrchestrationFixture(adapter, spanId);
   const events: AnyTurnEvent[] = [];
@@ -47,12 +54,12 @@ async function run(query: string) {
     ),
     (event) => events.push(event),
   );
-  return { result, events, portions: fixture.portions };
+  return { result, events, portions: fixture.portions, prompts };
 }
 
 describe("multi-agent orchestration", () => {
   it("logs, cites, and plans a compound request in one turn", async () => {
-    const { result, events, portions } = await run(COMPOUND_QUERY);
+    const { result, events, portions, prompts } = await run(COMPOUND_QUERY);
     const terminals = events.filter((event) => event.type === "turn_end");
     const delegates = events.flatMap((event) =>
       event.type === "step" && event.agentEvent.type === "act" && event.agentEvent.toolCall
@@ -98,6 +105,12 @@ describe("multi-agent orchestration", () => {
         : undefined,
     );
     expect(kinds?.slice().sort()).toEqual(["evidence", "meal_proposal", "plan"]);
+    const compose = prompts.find((prompt) => prompt.includes("Available facts:"));
+    const submitAt = compose?.indexOf("Call submit_answer.") ?? -1;
+    const factsAt = compose?.indexOf("Available facts:") ?? -1;
+    expect(submitAt).toBeGreaterThanOrEqual(0);
+    expect(factsAt).toBe(submitAt + "Call submit_answer. Write every quantity as {{fact:id}} from this list. Do not type the digits.\n".length);
+    expect(compose).toMatch(/\[f\d+\] [\d.]+ kcal — /);
     expect(result.reply).toContain("180 g");
     expect(result.reply).toContain("1372 kcal");
     expect(result.stopReason).toBe("write_proposal");
