@@ -192,7 +192,7 @@ function orchestrator(blob: string, joined: string): ModelResponse {
       toolCalls: [
         call("delegate_meal_logging", { task: "记下两个鸡蛋和一碗燕麦" }),
         call("delegate_evidence_research", { task: "维生素 D 为什么重要" }),
-        call("delegate_planning", { task: "规划晚饭" }),
+        call("delegate_planning", { task: "规划晚饭", dependsOn: ["meal_logger"] }),
       ],
     });
   }

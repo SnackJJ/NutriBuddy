@@ -36,6 +36,7 @@ import type { HostPorts } from "../ports";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
 import { createDelegateHandlers, DELEGATE_TOOL_SCHEMAS } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
+import { readOrchestratorConfig } from "@/agent/runtime/orchestratorConfig";
 import { todayDateString } from "@/lib/todayTotals";
 
 /**
@@ -425,6 +426,8 @@ export async function chat(
     tools = new Map([...tools, ...delegates.tools]);
   }
 
+  const orchestrator = turnInput.tag === "utterance" ? readOrchestratorConfig(process.env) : undefined;
+
   // Phase 6: fail-closed assembly (ConfirmPorts spirit for confirm path)
   const assembly = assembleChatTurnPorts({
     kind: turnInput.tag,
@@ -449,8 +452,15 @@ export async function chat(
           ...(ledger ? DELEGATE_TOOL_SCHEMAS : []),
         ]
       : undefined,
-    ...(turnInput.tag === "utterance"
-      ? { tier: "pro" as const, agent: "orchestrator", spanId: turnId, ledger, artifacts }
+    ...(orchestrator
+      ? {
+          tier: orchestrator.tier,
+          thinking: orchestrator.thinking,
+          agent: "orchestrator" as const,
+          spanId: turnId,
+          ledger,
+          artifacts,
+        }
       : {}),
     coreMemory,
     recalledMemory,

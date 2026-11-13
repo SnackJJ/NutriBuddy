@@ -8,6 +8,8 @@ export interface ContextBudget {
   readonly todayState: number;
   readonly conversation: number;
   readonly turnInput: number;
+  /** This turn's transcript is counted and not cut. The budget only flags it. */
+  readonly transcript: number;
 }
 
 export const DEFAULT_CONTEXT_BUDGET: ContextBudget = {
@@ -17,6 +19,7 @@ export const DEFAULT_CONTEXT_BUDGET: ContextBudget = {
   todayState: 1024,
   conversation: 6144,
   turnInput: 2048,
+  transcript: 32768,
 };
 
 export const CONTEXT_SECTION_NAMES = [
@@ -26,6 +29,7 @@ export const CONTEXT_SECTION_NAMES = [
   "todayState",
   "conversation",
   "turnInput",
+  "transcript",
 ] as const;
 
 export type ContextSectionName = (typeof CONTEXT_SECTION_NAMES)[number];

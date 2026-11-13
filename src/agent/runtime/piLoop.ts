@@ -18,6 +18,7 @@ import type {
 // Value imports stay dynamic. These packages export only an `import` condition,
 // and the tsx CJS resolver used by eval scripts cannot load that map.
 import { assembleContextV2 } from "../context/assemble";
+import { delegateContextDigest } from "../context/toolDigest";
 import { createSummaryCache } from "../context/summarizer";
 import {
   assemblePinnedRegion,
@@ -351,6 +352,7 @@ export async function* runWithPi(
     agent: agentName,
     spanId,
     parentSpanId,
+    toolExecution = "sequential",
     tools,
     toolSchemas,
     userContext,
@@ -435,7 +437,8 @@ export async function* runWithPi(
       newFactsThisStep = true;
     }
     if (outcome.kind === "infra_error") crashed = true;
-    transcript.push(toolMessage(toolCall, deriveToolResult(outcome).result));
+    const rendered = deriveToolResult(outcome).result;
+    transcript.push(toolMessage(toolCall, delegateContextDigest(toolCall.name, rendered)));
   };
 
   const agentTools: AgentTool[] = [];
@@ -450,7 +453,7 @@ export async function* runWithPi(
       label: name,
       description: schema?.function.description ?? `Callable tool: ${name}`,
       parameters: PERMISSIVE_PARAMETERS,
-      executionMode: "sequential",
+      executionMode: name.startsWith("delegate_") ? "parallel" : "sequential",
       ...(name === SUBMIT_ANSWER_TOOL ? { prepareArguments: prepareSubmitArgs } : {}),
       execute: async (toolCallId, params) => {
         const args = preparedArgs.get(toolCallId) ?? asRecord(params);
@@ -474,7 +477,7 @@ export async function* runWithPi(
       thinkingLevel: thinking ? "medium" : "off",
       tools: agentTools,
     },
-    toolExecution: "sequential",
+    toolExecution,
     streamFn: async (_model, _context, options) => {
       step += 1;
       newFactsThisStep = false;

@@ -167,6 +167,7 @@ export async function assembleContextV2(input: AssembleContextV2Input): Promise<
     section("todayState", today ? estimate(today.content) : 0, budget.todayState),
     section("conversation", count(historyMessages, estimate), budget.conversation),
     section("turnInput", turnTokens, budget.turnInput),
+    section("transcript", count(transcript, estimate), budget.transcript),
   ];
   return { messages, stablePrefix, sections };
 }

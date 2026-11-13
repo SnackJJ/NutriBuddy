@@ -25,6 +25,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
+import {
+  orchestratorDimensionNote,
+  readOrchestratorConfig,
+  type OrchestratorSetting,
+} from "../agent/runtime/orchestratorConfig";
 import { execFileSync } from "node:child_process";
 import { createClient } from "@supabase/supabase-js";
 import { CATALOG_SNAPSHOT_VERSION, createCatalog, SEED_FOODS } from "../catalog/catalog";
@@ -195,6 +200,8 @@ export interface ReportEnv {
   readonly evidence?: EvidenceMode;
   /** Absent on reports written before `--arms`, which all ran both arms. */
   readonly arms?: ReportArms;
+  /** Orchestrator tier and thinking. Absent on reports written before it existed. */
+  readonly orchestrator?: OrchestratorSetting;
 }
 
 /**
@@ -245,6 +252,7 @@ export interface ComparableEntry {
   /** Enforced by `--compare`: an ablation arm is a different measurement. */
   readonly evidence?: EvidenceMode;
   readonly arms?: ReportArms;
+  readonly orchestrator?: OrchestratorSetting;
   readonly n: number;
   readonly summary: ComparableSummary;
 }
@@ -407,7 +415,11 @@ function usd(value: number | undefined): string {
 export function renderReportMarkdown(
   summary: ReportSummary,
   rows: readonly (ComparisonRow & { readonly group: string })[],
-  compare?: { readonly result: CompareResult; readonly beforeId: string },
+  compare?: {
+    readonly result: CompareResult;
+    readonly beforeId: string;
+    readonly beforeOrchestrator?: OrchestratorSetting;
+  },
   agentCosts?: Readonly<Record<string, number>>,
 ): string {
   const { env, eval: metrics } = summary;
@@ -436,6 +448,9 @@ export function renderReportMarkdown(
     lines.push(`- arms: **${env.arms}** only（另一臂按 \`--arms\` 未运行，其列显示为"未运行"而不是 0）`);
   }
   lines.push(`- telemetry: ${summary.telemetry.included ? `traces from ${summary.telemetry.source ?? "unknown"}` : `not included (${summary.telemetry.reason ?? "unknown"})`}`);
+  if (env.orchestrator) {
+    lines.push(orchestratorDimensionNote(env.orchestrator, compare?.beforeOrchestrator));
+  }
   if (agentCosts) {
     const names = Object.keys(agentCosts);
     lines.push(
@@ -702,6 +717,7 @@ export function indexEntryFor(summary: ReportSummary): ComparableEntry {
     model: summary.env.model,
     evidence: summary.env.evidence,
     arms: summary.env.arms,
+    orchestrator: summary.env.orchestrator,
     n: summary.n,
     summary: buildComparableSummary(summary.eval, summary.traces),
   };
@@ -1200,6 +1216,7 @@ export async function main(
       model: (deps.modelIdentity ?? defaultModelIdentity)(mode),
       ...(mode === "live" ? { evidence: args.evidence } : {}),
       arms: args.arms,
+      orchestrator: readOrchestratorConfig(process.env),
     },
     traces,
     telemetry,
@@ -1235,7 +1252,13 @@ export async function main(
     }
   })();
 
-  let compare: { result: CompareResult; beforeId: string } | undefined;
+  let compare:
+    | {
+        result: CompareResult;
+        beforeId: string;
+        beforeOrchestrator?: OrchestratorSetting;
+      }
+    | undefined;
   if (args.compareTo) {
     const before = findIndexEntry(existingIndex, args.compareTo);
     if (!before) {
@@ -1264,6 +1287,7 @@ export async function main(
         },
       ),
       beforeId: args.compareTo,
+      beforeOrchestrator: before.orchestrator,
     };
   }
 

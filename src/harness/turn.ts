@@ -1769,6 +1769,9 @@ function createRunTurnInput(
     agent: ports.agent,
     spanId: ports.spanId,
     parentSpanId: ports.parentSpanId,
+    toolExecution: [...(ports.tools?.keys() ?? [])].some((name) => name.startsWith("delegate_"))
+      ? "parallel"
+      : "sequential",
     userContext: ports.userContext,
     interactionStore: ports.interactionStore,
     queryCatalog: ports.queryCatalog,

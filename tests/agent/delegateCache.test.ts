@@ -61,7 +61,7 @@ describe("delegate cache", () => {
           });
         }
         if (blob.includes("只需改写答案")) sawRewrite = true;
-        if (tools.length === 0) {
+        if (!sawRewrite && tools.length === 0) {
           return reply({ toolCalls: [call("delegate_meal_logging", { task: "记下燕麦" })] });
         }
         if (!sawRewrite) {
@@ -70,7 +70,7 @@ describe("delegate cache", () => {
             toolCalls: [call("submit_answer", { prose: "这餐大约 9999 kcal。", foodRefs: [], ruleRefs: [] })],
           });
         }
-        if (sawRewrite && !tools.includes("cached")) {
+        if (tools.length === 0) {
           return reply({ toolCalls: [call("delegate_meal_logging", { task: "记下燕麦" })] });
         }
         return reply({

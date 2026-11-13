@@ -75,6 +75,7 @@ async function research(claim: string) {
   const handler = built.tools.get("delegate_evidence_research");
   if (!handler) throw new Error("missing evidence delegate");
   const outcome = await handler({ task: "为什么维生素 D 重要" });
+  if (typeof outcome === "string") throw new Error(outcome);
   return { outcome, ledger };
 }
 

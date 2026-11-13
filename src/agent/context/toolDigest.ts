@@ -1,5 +1,5 @@
 // Prior-turn tool messages shrink to {tool, factIds, summary} (RFC 0020 M2).
-// The current turn's tool messages stay intact; the model still needs them.
+// A delegate result is already that short when it enters this turn's transcript.
 
 import type { ChatMessage } from "../../harness/types";
 
@@ -30,6 +30,25 @@ function collectFactIds(value: unknown, ids: string[]): void {
 function clip(text: string): string {
   if (text.length <= SUMMARY_CHARS) return text;
   return text.slice(0, SUMMARY_CHARS);
+}
+
+/**
+ * What the orchestrator is shown for a delegate result: the summary and the
+ * fact ids. Child call telemetry stays on the trace event, not in the prompt.
+ */
+export function delegateContextDigest(toolName: string, rendered: string): string {
+  if (!toolName.startsWith("delegate_")) return rendered;
+  try {
+    const parsed: unknown = JSON.parse(rendered);
+    if (!isRecord(parsed)) return rendered;
+    const summary = typeof parsed.summary === "string" ? parsed.summary : "";
+    const factIds = Array.isArray(parsed.factIds)
+      ? parsed.factIds.filter((id): id is string => typeof id === "string")
+      : [];
+    return JSON.stringify({ summary, factIds });
+  } catch {
+    return rendered;
+  }
 }
 
 /** Replace a prior tool message with the short digest. Other roles pass through. */

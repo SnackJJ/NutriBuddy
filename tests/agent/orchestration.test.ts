@@ -70,11 +70,12 @@ describe("multi-agent orchestration", () => {
     expect(result.proposal?.portionG).toBe(180);
     expect(result.proposal?.foodName).toBe("燕麦");
     expect(result.output?.citations?.map((citation) => citation.sectionId)).toEqual(["ods-vitamind"]);
-    expect(result.artifacts?.map((artifact) => artifact.payload && typeof artifact.payload === "object" ? (artifact.payload as { kind?: string }).kind : undefined)).toEqual([
-      "meal_proposal",
-      "evidence",
-      "plan",
-    ]);
+    const kinds = result.artifacts?.map((artifact) =>
+      artifact.payload && typeof artifact.payload === "object"
+        ? (artifact.payload as { kind?: string }).kind
+        : undefined,
+    );
+    expect(kinds?.slice().sort()).toEqual(["evidence", "meal_proposal", "plan"]);
     expect(result.reply).toContain("180 g");
     expect(result.reply).toContain("1500 kcal");
     expect(result.stopReason).toBe("write_proposal");
