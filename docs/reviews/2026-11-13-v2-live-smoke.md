@@ -37,17 +37,17 @@ Provider input tokens are the sum across orchestrator calls. Each `context_assem
 
 One deepseek run after the placeholder render, rewrite-only retry, day-budget tool, range matching, and thinking defaulting to off. Attempt 1, exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. Reply 710 characters, not pasted. `stablePrefix=9817`, inside the 12288 ceiling (the prefix is the cache key and is not cut). No numeric-gate block. Delegates once each: `delegate_meal_logging`, `delegate_evidence_research`, `delegate_planning`. `cached delegates: 0`.
 
-| | M5 | M6 | M7 | M8 |
-| --- | ---: | ---: | ---: | ---: |
-| orchestrator calls | 4 | 13 | 6 | 7 |
-| input tokens | 51344 | 219610 | 111336 | 117085 |
-| output tokens | 9978 | 34074 | 18484 | 35834 |
-| of which reasoning | — | — | — | 33052 |
-| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 |
-| latency (ms) | 144852 | 371515 | 177090 | 331388 |
-| delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each | meal, evidence, plan, once each |
-| numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite | 1 block (2000 IU, 800 IU), then pass |
-| thinking | on | on | off | off, plus reasoning_effort none |
+| | M5 | M6 | M7 | M8 | M9 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| orchestrator calls | 4 | 13 | 6 | 7 | 4 |
+| input tokens | 51344 | 219610 | 111336 | 117085 | 26827 |
+| output tokens | 9978 | 34074 | 18484 | 35834 | 4108 |
+| of which reasoning | — | — | — | 33052 | 0 |
+| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 | 0.007334 |
+| latency (ms) | 144852 | 371515 | 177090 | 331388 | 23436 |
+| delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each | meal, evidence, plan, once each | meal, evidence, plan, once each |
+| numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite | 1 block (2000 IU, 800 IU), then pass | 1 block (500 kcal, 600 kcal), then pass |
+| thinking | on | on | off | off, plus reasoning_effort none | off, flash |
 
 | agent | calls | input tokens | output tokens | cost (USD) | latency (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -80,3 +80,18 @@ One deepseek run after the brief cap, the reasoning split, the same-response del
 | planner | 6 | 6622 | 1460 | 0 | 0.001371 | 11721 |
 
 The acceptance checks missed. Orchestrator calls were 7, not ≤3, and 331 s is above M5's 145 s. The briefs are not the output-token pile: 33052 of the 35834 completion tokens are `reasoning_tokens`. Flash subagents on the same turn reported reasoning 0 with thinking off. Pro was asked for `thinking: {type: disabled}` and `reasoning_effort: none`, and still billed that reasoning. That is most of the latency. The numeric gate blocked once (`2,000 IU`, `800 IU`) and then passed. The three delegates were not repeated. Five context steps used the full prefix (9892); two later steps used prefix 7839. Context steps are not labeled by agent, so those two are not counted as a second rewrite.
+
+## M9
+
+One deepseek run after the deterministic route, execute, and compose path. `NUTRIBUDDY_ORCHESTRATOR_TIER` was unset, so the orchestrator was flash with thinking off. Attempt 1, exit 0. HTTP 200. One terminal, `stopReason: end_turn`. Reply 1418 characters, not pasted. `stablePrefix=7715`. Delegates once each. Briefs: meal 48 characters, evidence 41, planning 70. `cached delegates: 0`.
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 4 | 26827 | 4108 | 0 | 0.007334 | 23436 |
+| meal_logger | 6 | 7094 | 1486 | 0 | 0.001256 | 10540 |
+| evidence_researcher | 3 | 7535 | 1279 | 0 | 0.002486 | 7170 |
+| planner | 5 | 8480 | 1242 | 0 | 0.001412 | 10606 |
+
+Orchestrator calls were 4, not 2. Latency 23436 ms is under 60 s. Cost $0.007334 is under M5's $0.033348. The numeric gate blocked `500 kcal` and `600 kcal`, then passed. Three context steps share prefix 7715, and the conversation section grows from 0 to 1367 to 1705 tokens. Those are the compose call and two rewrite rounds. With the route call, that is 4 orchestrator calls. The delegates were not run again. Reasoning tokens were 0 on every agent.
+
+Scripted `npm run eval:report -- --compare 2026-11-13T03-13-06Z-35f236f` was comparable, with 0 regressions. `datasetHash` stayed `ef349b5016e4aaa6`.
