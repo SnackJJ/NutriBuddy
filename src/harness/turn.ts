@@ -103,8 +103,11 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
  *
  * 1.16.0 adds `fact_render`: the placeholder-to-text mapping applied before
  * the output gate. Absent when the answer cited no fact placeholder.
+ *
+ * 1.17.0 adds optional `timings` on `turn_end`: wall clock from the start of
+ * the turn to the terminal, plus route, execute, and compose durations.
  */
-export const SCHEMA_VERSION = "1.16.0";
+export const SCHEMA_VERSION = "1.17.0";
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CONFIRM_PORTS_INCOMPLETE = "confirm_ports_incomplete";
 
@@ -420,9 +423,19 @@ export interface TurnFactRenderEvent extends TurnEvent {
   readonly unknown: readonly string[];
 }
 
+/** Wall clock for the turn, and the three orchestration phases. */
+export interface TurnTimings {
+  readonly wallClockMs: number;
+  readonly routeMs: number;
+  readonly executeMs: number;
+  readonly composeMs: number;
+}
+
 export interface TurnEndEvent extends TurnEvent {
   readonly type: "turn_end";
   readonly result: TurnResult;
+  /** Present on a terminal the turn body built. A reader can ignore it. */
+  readonly timings?: TurnTimings;
 }
 
 export type AnyTurnEvent =
@@ -535,8 +548,14 @@ function withReadableReply(result: TurnResult): TurnResult {
 function createTurnEndEvent(
   result: TurnResult,
   nextMetadata: NextEventMetadata,
+  timings?: TurnTimings,
 ): TurnEndEvent {
-  return { ...nextMetadata(), type: "turn_end", result: withReadableReply(result) };
+  return {
+    ...nextMetadata(),
+    type: "turn_end",
+    result: withReadableReply(result),
+    ...(timings ? { timings } : {}),
+  };
 }
 
 function createGateVerdictEvent(
@@ -1317,6 +1336,7 @@ interface UtteranceTurnOutput {
   readonly result: TurnResult;
   readonly writeProposal?: WriteProposalData;
   readonly resolverMiss?: ResolverMissProjection;
+  readonly phases: Pick<TurnTimings, "routeMs" | "executeMs" | "composeMs">;
 }
 
 /** Candidate short-circuit: return result only — outer turn emits the sole terminal. */
@@ -1421,15 +1441,20 @@ async function* runUtteranceTurn(
   let composeThinking = ports.thinking;
   let composeRetrieved = ports.retrievedEvidence;
   const executedFailures: string[] = [];
+  const clock = ports.clock ?? (() => new Date());
+  const since = (from: number) => Math.max(0, clock().getTime() - from);
+  const phases = { routeMs: 0, executeMs: 0, composeMs: 0 };
 
   if (ports.delegateDeps) {
     const thinking = ports.thinking ?? false;
+    const routeAt = clock().getTime();
     const routed = await routeTurn({
       adapter: ports.adapter,
       question: input.content,
       tier: ports.tier ?? "flash",
       thinking,
     });
+    phases.routeMs = since(routeAt);
     for (const [index, call] of routed.calls.entries()) {
       yield {
         ...nextMetadata(),
@@ -1444,6 +1469,7 @@ async function* runUtteranceTurn(
     }
     composeThinking = thinking;
     if (routed.plan.mode === "delegate") {
+      const executeAt = clock().getTime();
       for await (const agentEvent of executePlan(routed.plan.delegates, ports.delegateDeps)) {
         yield createTurnStepEvent(agentEvent, nextMetadata);
         if (agentEvent.type !== "observe" || !agentEvent.toolOutcome) continue;
@@ -1467,6 +1493,7 @@ async function* runUtteranceTurn(
         const reason = readDelegateFailure(agentEvent.toolOutcome.data);
         if (reason) executedFailures.push(reason);
       }
+      phases.executeMs = since(executeAt);
       composeUserInput = composeQuestion(input.content, artifacts, ledger);
       composeHistory = [];
       composeTools = new Map();
@@ -1481,6 +1508,7 @@ async function* runUtteranceTurn(
     }
   }
 
+  const composeAt = clock().getTime();
   for (let attempt = 0; attempt <= MAX_OUTPUT_GATE_RETRIES; attempt++) {
     // RFC 0004: do not leak resolver miss from a blocked attempt into a later retry.
     lastResolverMiss = undefined;
@@ -1644,10 +1672,12 @@ async function* runUtteranceTurn(
           while (!drain.done) {
             drain = await gen.next();
           }
+          phases.composeMs = since(composeAt);
           return {
             result,
             writeProposal: lastWriteProposalData,
             resolverMiss: lastResolverMiss,
+            phases,
           };
         }
       }
@@ -1772,17 +1802,18 @@ async function* runUtteranceTurn(
     break;
   }
 
+  phases.composeMs = since(composeAt);
   const finished = attachArtifacts(
     quoteFailedDelegates(result!, executedFailures),
     artifacts.list(),
   );
-  const clock = ports.clock ?? (() => new Date());
   return {
     result: finished,
     writeProposal:
       lastWriteProposalData ??
       mealProposalFromArtifacts(artifacts.list(), clock().toISOString(), ledger.all()),
     resolverMiss: lastResolverMiss,
+    phases,
   };
 }
 
@@ -2127,11 +2158,18 @@ async function* runTurn(
     throw new Error("turn aborted before start");
   }
 
-  const nextMetadata = createEventMetadata(ports.clock ?? (() => new Date()), {
+  const clock = ports.clock ?? (() => new Date());
+  const startedAt = clock().getTime();
+  const nextMetadata = createEventMetadata(clock, {
     agent: ports.agent,
     spanId: ports.spanId,
     parentSpanId: ports.parentSpanId,
   });
+  let phases: Pick<TurnTimings, "routeMs" | "executeMs" | "composeMs"> = {
+    routeMs: 0,
+    executeMs: 0,
+    composeMs: 0,
+  };
 
   yield createTurnStartEvent(input, ports, nextMetadata);
 
@@ -2156,6 +2194,7 @@ async function* runTurn(
         inputGate.directive,
       );
       result = utteranceOutput.result;
+      phases = utteranceOutput.phases;
       writeProposal = utteranceOutput.writeProposal;
       if (utteranceOutput.resolverMiss) {
         result = {
@@ -2209,6 +2248,11 @@ async function* runTurn(
   // RFC 0002 §2.5: tool-path infra_error → crash terminal without output/commit
   // "pass". Confirm-path fail-closed (RFC 0001 F1) also uses stopReason crash
   // but still emits its commit error verdict via confirmCommitVerdict.
+  const timings = (): TurnTimings => ({
+    wallClockMs: Math.max(0, clock().getTime() - startedAt),
+    ...phases,
+  });
+
   if (result.stopReason === "crash") {
     if (confirmCommitVerdict) {
       yield createGateVerdictEvent(
@@ -2216,7 +2260,7 @@ async function* runTurn(
         nextMetadata,
       );
     }
-    yield createTurnEndEvent(result, nextMetadata);
+    yield createTurnEndEvent(result, nextMetadata, timings());
     // The returned result is what callers read (`consumeTurn`, the route's
     // terminal frame), so the fallback has to reach it too — a fix applied only
     // to the event would leave the user-facing reply empty, which is the bug.
@@ -2242,7 +2286,7 @@ async function* runTurn(
 
   yield createGateVerdictEvent(commitGateDetails, nextMetadata);
 
-  yield createTurnEndEvent(result, nextMetadata);
+  yield createTurnEndEvent(result, nextMetadata, timings());
 
   return withReadableReply(result);
 }
@@ -2270,6 +2314,7 @@ export async function* turn(
 ): AsyncGenerator<AnyTurnEvent, TurnResult, undefined> {
   const trace = ports.trace;
   const clock = ports.clock ?? (() => new Date());
+  const startedAt = clock().getTime();
   const body = runTurn(input, ports);
   /** The seq the next event must carry — and the one a crash terminal takes. */
   let nextSeq = 0;
@@ -2334,6 +2379,12 @@ export async function* turn(
       ...createEventMetadataFor(clock, nextSeq),
       type: "turn_end",
       result,
+      timings: {
+        wallClockMs: Math.max(0, clock().getTime() - startedAt),
+        routeMs: 0,
+        executeMs: 0,
+        composeMs: 0,
+      },
     };
 
     if (trace && turnRowExists) {

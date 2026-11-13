@@ -142,6 +142,17 @@ function summarize(events: readonly AnyTurnEvent[], frames: readonly Record<stri
   const terminalFrame = frames.at(-1);
   const reply = typeof terminalFrame?.reply === "string" ? terminalFrame.reply : "";
   console.log(`reply chars: ${reply.length}`);
+  const terminal = events.find((event) => event.type === "turn_end");
+  const timings = terminal && terminal.type === "turn_end" ? terminal.timings : undefined;
+  if (timings) {
+    console.log(
+      `wallClockMs=${timings.wallClockMs} routeMs=${timings.routeMs} executeMs=${timings.executeMs} composeMs=${timings.composeMs}`,
+    );
+  }
+  const contextSteps = events.filter(
+    (event) => event.type === "context_assembled" && (!event.agent || event.agent === "orchestrator"),
+  ).length;
+  console.log(`orchestrator rewrites: ${Math.max(0, contextSteps - 1)}`);
 }
 
 async function main(): Promise<number> {

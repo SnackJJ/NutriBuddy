@@ -45,9 +45,12 @@ One deepseek run after the placeholder render, rewrite-only retry, day-budget to
 | of which reasoning | — | — | — | 33052 | 0 |
 | cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 | 0.007334 |
 | latency (ms) | 144852 | 371515 | 177090 | 331388 | 23436 |
+| 整轮延迟 (ms) | — | — | — | — | — |
 | delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each | meal, evidence, plan, once each | meal, evidence, plan, once each |
 | numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite | 1 block (2000 IU, 800 IU), then pass | 1 block (500 kcal, 600 kcal), then pass |
 | thinking | on | on | off | off, plus reasoning_effort none | off, flash |
+
+`整轮延迟` is `turn_end.timings.wallClockMs` (`turn_start` to `turn_end`). M5–M9 did not record it. The latency row is the sum of the orchestrator's model-call time.
 
 | agent | calls | input tokens | output tokens | cost (USD) | latency (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |

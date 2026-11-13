@@ -29,7 +29,14 @@ const TIME_KEYS = new Set([
   "logged_at",
 ]);
 
-const STRIP_OR_ZERO_KEYS = new Set(["latencyMs", "costUsd"]);
+const STRIP_OR_ZERO_KEYS = new Set([
+  "latencyMs",
+  "costUsd",
+  "wallClockMs",
+  "routeMs",
+  "executeMs",
+  "composeMs",
+]);
 
 export type CanonicalTurnEvent = unknown;
 
