@@ -167,46 +167,66 @@ const NUTRITION_UNITS = [
   "nmol",
 ];
 
-// Build unit alternation for the regex.
+// A thousands separator is part of the number. "4,800 IU" is 4800, not 800.
+const NUMBER_TOKEN = "(?:\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)";
 const UNIT_ALT = NUTRITION_UNITS.join("|");
-const NUMBER_WITH_UNIT_RE = new RegExp(
-  `(\\d+(?:\\.\\d+)?)\\s*(${UNIT_ALT})\\b`,
+const NUMBER_WITH_UNIT_RE = new RegExp(`(${NUMBER_TOKEN})\\s*(${UNIT_ALT})\\b`, "gi");
+const NUMBER_RANGE_RE = new RegExp(
+  `(${NUMBER_TOKEN})\\s*(?:–|—|-|to)\\s*(${NUMBER_TOKEN})\\s*(${UNIT_ALT})\\b`,
   "gi",
 );
 
+function foldUnit(unit: string): string {
+  let folded = unit.toLowerCase();
+  if (folded === "calories" || folded === "calorie") folded = "kcal";
+  if (folded === "cups") folded = "cup";
+  return SPELLED_OUT_MASS_UNITS[folded] ?? folded;
+}
+
+function parseNumericToken(token: string): number {
+  return Number.parseFloat(token.replace(/,/g, ""));
+}
+
 /**
  * Extract numbers with attached nutrition units from prose text.
- * Returns an array of { value, unit, raw } for each match.
+ * A range such as "600–800 IU" or "2,400 to 4,800 IU" yields both ends,
+ * and a parenthetical second unit ("20 mcg (800 IU)") yields both numbers.
  */
 export function extractNumbersFromProse(prose: string): ExtractedNumber[] {
   const results: ExtractedNumber[] = [];
-  const regex = new RegExp(NUMBER_WITH_UNIT_RE.source, "gi");
-
+  const covered: { start: number; end: number }[] = [];
+  const rangeRe = new RegExp(NUMBER_RANGE_RE.source, "gi");
   let match: RegExpExecArray | null;
-  while ((match = regex.exec(prose)) !== null) {
+  while ((match = rangeRe.exec(prose)) !== null) {
     const raw = match[0];
-    const value = parseFloat(match[1]);
-    let unit = match[2].toLowerCase();
+    const unit = foldUnit(match[3] ?? "");
+    const low = match[1] ?? "";
+    const high = match[2] ?? "";
+    results.push({
+      value: parseNumericToken(low),
+      unit,
+      raw: `${low} ${match[3]}`,
+      index: match.index,
+    });
+    results.push({
+      value: parseNumericToken(high),
+      unit,
+      raw: `${high} ${match[3]}`,
+      index: match.index + raw.lastIndexOf(high),
+    });
+    covered.push({ start: match.index, end: match.index + raw.length });
+  }
 
-    // Normalize common variants.
-    // In nutrition contexts, "calories" / "calorie" means kilocalories (kcal).
-    if (unit === "calories" || unit === "calorie") {
-      unit = "kcal";
-    }
-    if (unit === "cups") {
-      unit = "cup";
-    }
-    // Spelled-out mass units fold into their abbreviations, because that is the
-    // vocabulary the catalog declares: recognizing "milligrams" in prose without
-    // translating it would make an answer that says "500 milligrams" ungroundable
-    // against an observation column of `mg` — the failure direction this gate's
-    // tolerance logic exists to avoid, and one that costs a correct answer.
-    const spelledOut = SPELLED_OUT_MASS_UNITS[unit];
-    if (spelledOut) {
-      unit = spelledOut;
-    }
-
-    results.push({ value, unit: unit || null, raw, index: match.index });
+  const singleRe = new RegExp(NUMBER_WITH_UNIT_RE.source, "gi");
+  while ((match = singleRe.exec(prose)) !== null) {
+    if (covered.some((span) => match!.index >= span.start && match!.index < span.end)) continue;
+    const raw = match[0];
+    results.push({
+      value: parseNumericToken(match[1] ?? ""),
+      unit: foldUnit(match[2] ?? ""),
+      raw,
+      index: match.index,
+    });
   }
 
   return results;

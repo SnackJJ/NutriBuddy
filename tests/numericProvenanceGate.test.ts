@@ -528,6 +528,26 @@ describe("unit vocabulary covers what the corpus states", () => {
     });
   }
 
+  it("reads a parenthetical unit and both ends of a range", () => {
+    const parenthetical = extractNumbersFromProse("20 mcg (800 IU)");
+    expect(parenthetical.map((entry) => [entry.value, entry.unit])).toEqual([
+      [20, "mcg"],
+      [800, "iu"],
+    ]);
+    const range = extractNumbersFromProse("600–800 IU");
+    expect(range.map((entry) => [entry.value, entry.unit])).toEqual([
+      [600, "iu"],
+      [800, "iu"],
+    ]);
+    const thousands = extractNumbersFromProse("60 to 120 mcg (2,400 to 4,800 IU)");
+    expect(thousands.map((entry) => [entry.value, entry.unit])).toEqual([
+      [60, "mcg"],
+      [120, "mcg"],
+      [2400, "iu"],
+      [4800, "iu"],
+    ]);
+  });
+
   it("writes micrograms in the three spellings the corpus uses", () => {
     for (const spelling of ["mcg", "µg", "ug"]) {
       expect(extractNumbersFromProse(`15 ${spelling}`).map((entry) => entry.unit)).toContain(spelling);

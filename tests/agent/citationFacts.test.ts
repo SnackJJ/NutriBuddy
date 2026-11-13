@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
+import { groundClaimNumbers } from "@/agent/orchestration/citationFacts";
 import { createDelegateHandlers } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
 import { checkNumericProvenance } from "@/harness/numericProvenanceGate";
@@ -91,6 +92,32 @@ describe("citation facts", () => {
       facts: ledger.all(),
     });
     expect(check.passed).toBe(true);
+  });
+
+  it("ledgers a parenthetical unit and both ends of a range", () => {
+    const ledger = createFactLedger();
+    const claims = [
+      { text: "补充 800 IU", factIds: [] as string[] },
+      { text: "下限 600 IU", factIds: [] as string[] },
+      { text: "高剂量 2400 IU", factIds: [] as string[] },
+    ];
+    const reason = groundClaimNumbers(
+      claims,
+      [{ sectionId: "ods" }, { sectionId: "range" }, { sectionId: "high" }],
+      new Map([
+        ["ods", "Adults are given 20 mcg (800 IU)."],
+        ["range", "The intake is 600–800 IU."],
+        ["high", "A trial used 2,400 to 4,800 IU."],
+      ]),
+      ledger,
+      { agent: "evidence_researcher", spanId: "s" },
+    );
+    expect(reason).toBeNull();
+    expect(ledger.all().map((fact) => [fact.value, fact.unit, fact.source])).toEqual([
+      [800, "iu", "citation:ods"],
+      [600, "iu", "citation:range"],
+      [2400, "iu", "citation:high"],
+    ]);
   });
 
   it("rejects a claim number the cited section does not state", async () => {
