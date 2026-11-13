@@ -32,3 +32,27 @@ Delegates ran again, on different task text, so the per-turn brief cache did not
 The numeric gate blocked twice, then passed. The first block listed `332.5 kcal`, `0 IU`, `800 IU`, `466 kcal`, `53 g`, `799 kcal`, `1900 kcal`, and `1101 kcal`. The second block was still `0 IU` and `800 IU`. The third verdict was "All numeric facts trace to the fact ledger". `800 IU` appears in the ODS vitamin D sections as a parenthetical (`20 mcg (800 IU)`) or inside a range, and this run did not ledger it before the orchestrator wrote it. The pass came after those figures left the prose.
 
 Provider input tokens are the sum across orchestrator calls. Each `context_assembled` step reports `stablePrefix=9792` over the 8192 budget (pinned region, not cut) and `turnInput=1453`. The earlier 51344 is about four calls of that prefix plus the turn input, the growing transcript, and the tool schemas the provider counts. After the digest, the transcript on the second step of the first attempt is 93 tokens, so child artifacts are no longer the bulk of a call. Thirteen calls still resend the 9792-token prefix (about 127k of 219610). Transcript tokens then grow inside an attempt (up to 2293, 811, and 2409) from later tool chatter. Cost and latency are worse on the same tier and thinking setting: orchestrator 4 calls / 51344 in / 9978 out / $0.033348 / 145 s, versus 13 / 219610 / 34074 / $0.086397 / 372 s.
+
+## M7
+
+One deepseek run after the placeholder render, rewrite-only retry, day-budget tool, range matching, and thinking defaulting to off. Attempt 1, exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. Reply 710 characters, not pasted. `stablePrefix=9817`, inside the 12288 ceiling (the prefix is the cache key and is not cut). No numeric-gate block. Delegates once each: `delegate_meal_logging`, `delegate_evidence_research`, `delegate_planning`. `cached delegates: 0`.
+
+| | M5 | M6 | M7 |
+| --- | ---: | ---: | ---: |
+| orchestrator calls | 4 | 13 | 6 |
+| input tokens | 51344 | 219610 | 111336 |
+| output tokens | 9978 | 34074 | 18484 |
+| cost (USD) | 0.033348 | 0.086397 | 0.046236 |
+| latency (ms) | 144852 | 371515 | 177090 |
+| delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each |
+| numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite |
+| thinking | on | on | off |
+
+| agent | calls | input tokens | output tokens | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 6 | 111336 | 18484 | 0.046236 | 177090 |
+| meal_logger | 5 | 7380 | 1573 | 0.001340 | 10508 |
+| evidence_researcher | 4 | 19632 | 2093 | 0.004570 | 10988 |
+| planner | 6 | 7513 | 1149 | 0.001296 | 9505 |
+
+The gate did not send the model back, and the three delegates were not repeated. Two acceptance checks missed: orchestrator calls were 6, not ≤5, and 177 s is above M5's 145 s. The six `context_assembled` steps are six model rounds. The transcript is 21 tokens on step 2 and 1912 on step 6, so the extra rounds are the model taking the three delegates in separate steps and then writing, not a second delegation and not a gate rewrite. Output tokens stayed at 18484 with thinking off, which is most of that latency. The prefix itself is no longer over budget.
