@@ -37,6 +37,7 @@ import {
   type QueryCatalog,
   type QueryRunner,
 } from "../catalog";
+import { createFlashSummarizer, sharedSummaryCache } from "../agent/context/summarizer";
 import type { TraceStore } from "../harness/traceStore";
 import type { ModelAdapter } from "../harness/types";
 import {
@@ -356,6 +357,9 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
     },
 
     createScoped,
+
+    createSummarizer: createFlashSummarizer,
+    summaryCache: sharedSummaryCache,
 
     createModelAdapter() {
       if (!options.createModelAdapter) {

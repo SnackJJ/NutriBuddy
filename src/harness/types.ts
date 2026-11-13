@@ -20,6 +20,11 @@ export interface ChatMessage {
   readonly tool_calls?: readonly ToolCallDelta[];
   /** Tool call ID for role: "tool" messages — matches the id in the assistant's tool_calls. */
   readonly tool_call_id?: string;
+  /**
+   * Id of the turn this message belongs to. The context engine groups history
+   * by it when it compresses old turns. Absent messages are grouped by position.
+   */
+  readonly turnId?: string;
 }
 
 /** OpenAI function-calling tool schema sent to the model API. */

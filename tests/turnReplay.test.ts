@@ -261,6 +261,22 @@ describe("foldReplayedTurn", () => {
   it("survives an empty replay", () => {
     expect(foldReplayedTurn([])).toEqual({ sawTerminal: false });
   });
+
+  it("does not treat context_assembled as the end of the turn", () => {
+    const folded = foldReplayedTurn([
+      {
+        type: "turn_start",
+        seq: 0,
+        timestamp: "2026-09-13T15:04:27.587Z",
+        input: { tag: "utterance", content: "how much protein?" },
+      },
+      { type: "context_assembled", seq: 2 },
+    ]);
+
+    expect(folded.userText).toBe("how much protein?");
+    expect(folded.sawTerminal).toBe(false);
+    expect(folded.lastSeq).toBe(2);
+  });
 });
 
 describe("pending turn state", () => {

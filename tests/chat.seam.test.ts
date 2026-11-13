@@ -71,6 +71,26 @@ describe("the chat seam forwards every evidence port", () => {
     expect(ports.retrievalProvenance).toEqual(RETRIEVAL);
   });
 
+  it("forwards the summarizer and its cache, and leaves both absent when unwired", () => {
+    const summarizer = { summarize: async () => "s" };
+    const summaryCache = { get: () => undefined, set: () => undefined };
+    const wired = assembleChatTurnPorts({
+      kind: "utterance",
+      adapter,
+      tracer: new Tracer(),
+      summarizer,
+      summaryCache,
+    });
+    if (!wired.ok) throw new Error(wired.reason);
+    expect(wired.ports.summarizer).toBe(summarizer);
+    expect(wired.ports.summaryCache).toBe(summaryCache);
+
+    const bare = assembleChatTurnPorts({ kind: "utterance", adapter, tracer: new Tracer() });
+    if (!bare.ok) throw new Error(bare.reason);
+    expect(bare.ports.summarizer).toBeUndefined();
+    expect(bare.ports.summaryCache).toBeUndefined();
+  });
+
   it("still assembles without any evidence, since a corpus is optional", () => {
     const assembly = assembleChatTurnPorts({ kind: "utterance", adapter, tracer: new Tracer() });
     if (!assembly.ok) throw new Error(`assembly failed: ${assembly.reason}`);

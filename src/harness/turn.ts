@@ -3,6 +3,7 @@
 
 import { type RunTurnInput } from "./loop";
 import { runWithPi } from "../agent/runtime/piLoop";
+import { CONTEXT_SECTION_NAMES, type ContextSectionReport } from "../agent/context/budget";
 import type {
   AgentEvent,
   ChatMessage,
@@ -57,6 +58,10 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
 /**
  * Bump minor for compatible additions, major for breaking event-shape changes.
  *
+ * 1.12.0 adds `context_assembled` (RFC 0020 M2): one event per model request
+ * with the token count of each context section. Additive. A reader that only
+ * knows 1.11.0 events skips the type it does not recognize.
+ *
  * 1.11.0 adds one optional field (RFC 0013 §5 / #135): `TurnStartEvent.retrieval`
  * — which sections retrieval contributed, and why it contributed none. Additive,
  * so a reader of 1.10.0 events stays correct: a turn written before this version
@@ -68,7 +73,7 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
  * events stays correct — which is the point of the minor bump and the reason the
  * new fields land *before* the assertions that use them.
  */
-export const SCHEMA_VERSION = "1.11.0";
+export const SCHEMA_VERSION = "1.12.0";
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CONFIRM_PORTS_INCOMPLETE = "confirm_ports_incomplete";
 
@@ -320,6 +325,16 @@ export interface TurnStepEvent extends TurnEvent {
   readonly agentEvent: AgentEvent;
 }
 
+/**
+ * Token counts of the context the model was shown on one request (RFC 0020 M2).
+ * Emitted once per model call, after that call's thought step.
+ */
+export interface TurnContextAssembledEvent extends TurnEvent {
+  readonly type: "context_assembled";
+  readonly step: number;
+  readonly sections: readonly ContextSectionReport[];
+}
+
 export interface TurnModelCallEvent extends TurnEvent {
   readonly type: "model_call";
   readonly step: number;
@@ -342,6 +357,7 @@ export type AnyTurnEvent =
   | TurnStartEvent
   | TurnStepEvent
   | TurnGateVerdictEvent
+  | TurnContextAssembledEvent
   | TurnModelCallEvent
   | TurnEndEvent;
 
@@ -561,6 +577,37 @@ function findModelCallUsageTrace(
   }
 
   return undefined;
+}
+
+function isContextSectionReport(value: unknown): value is ContextSectionReport {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.name === "string" &&
+    (CONTEXT_SECTION_NAMES as readonly string[]).includes(record.name) &&
+    typeof record.tokens === "number" &&
+    typeof record.budget === "number"
+  );
+}
+
+function createContextAssembledEvent(
+  step: number,
+  tracer: TurnPorts["tracer"],
+  nextMetadata: NextEventMetadata,
+): TurnContextAssembledEvent | undefined {
+  const trace = [...tracer.events()]
+    .reverse()
+    .find((event) => event.type === "context_assembled" && event.step === step);
+  if (!trace) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trace.payload);
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
+    const sections = (parsed as { sections?: unknown }).sections;
+    if (!Array.isArray(sections) || !sections.every(isContextSectionReport)) return undefined;
+    return { ...nextMetadata(), type: "context_assembled", step, sections };
+  } catch {
+    return undefined;
+  }
 }
 
 function createTurnModelCallEvent(
@@ -1251,10 +1298,23 @@ async function* runUtteranceTurn(
     });
 
     const emittedModelCallSteps = new Set<number>();
+    const emittedContextSteps = new Set<number>();
 
     let next = await gen.next();
     while (!next.done) {
       yield createTurnStepEvent(next.value, nextMetadata);
+
+      if (!emittedContextSteps.has(next.value.step)) {
+        const contextEvent = createContextAssembledEvent(
+          next.value.step,
+          ports.tracer,
+          nextMetadata,
+        );
+        if (contextEvent) {
+          emittedContextSteps.add(contextEvent.step);
+          yield contextEvent;
+        }
+      }
 
       // ── Issue #51: Emit model_call event ───────────────────────────
       // The loop records model_call_usage in the tracer after calling the
@@ -1454,6 +1514,12 @@ function createRunTurnInput(
     tracer: ports.tracer,
     eventLog: ports.eventLog,
     history: ports.history,
+    summarizer: ports.summarizer,
+    summaryCache: ports.summaryCache,
+    contextBudget: ports.contextBudget,
+    coreMemory: ports.coreMemory,
+    recalledMemory: ports.recalledMemory,
+    todayState: ports.todayState,
     systemPrompt: ports.systemPrompt,
     tier: ports.tier,
     thinking: ports.thinking,

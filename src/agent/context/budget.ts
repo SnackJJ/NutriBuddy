@@ -1,0 +1,37 @@
+// Per-section token ceilings (RFC 0020 M2). The stable prefix is counted but
+// never cut: its bytes are the prompt-cache key.
+
+export interface ContextBudget {
+  readonly stablePrefix: number;
+  readonly coreMemory: number;
+  readonly recalledMemory: number;
+  readonly todayState: number;
+  readonly conversation: number;
+  readonly turnInput: number;
+}
+
+export const DEFAULT_CONTEXT_BUDGET: ContextBudget = {
+  stablePrefix: 8192,
+  coreMemory: 1024,
+  recalledMemory: 1536,
+  todayState: 1024,
+  conversation: 6144,
+  turnInput: 2048,
+};
+
+export const CONTEXT_SECTION_NAMES = [
+  "stablePrefix",
+  "coreMemory",
+  "recalledMemory",
+  "todayState",
+  "conversation",
+  "turnInput",
+] as const;
+
+export type ContextSectionName = (typeof CONTEXT_SECTION_NAMES)[number];
+
+export interface ContextSectionReport {
+  readonly name: ContextSectionName;
+  readonly tokens: number;
+  readonly budget: number;
+}

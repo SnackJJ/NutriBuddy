@@ -19,6 +19,7 @@ import type { QueryRunner, QueryCatalog } from "@/catalog/queryCatalog";
 import type { UserContext } from "@/harness/gate";
 import type { MealLogStore, ProposalStore } from "@/harness/logMeal";
 import type { TraceStore } from "@/harness/traceStore";
+import type { Summarizer, SummaryCache } from "@/agent/context/summarizer";
 import type { ModelAdapter } from "@/harness/types";
 import type { LoadedEvidence } from "@/evidence/registry";
 import type { RetrievalEvidence } from "@/evidence/retrievalContext";
@@ -153,6 +154,15 @@ export interface HostPorts {
    * session gate, matching the existing "no model client before auth" rule.
    */
   createModelAdapter(): ModelAdapter;
+
+  /**
+   * Flash-tier summarizer for the context engine (RFC 0020 M2).
+   * Absent: the chat route does not compress history.
+   */
+  createSummarizer?(adapter: ModelAdapter): Summarizer;
+
+  /** Summaries already produced, keyed by covered turn ids. Shared across turns. */
+  readonly summaryCache?: SummaryCache;
 
   /**
    * The pinned evidence set, loaded once per host instance (RFC 0011 §3.7).

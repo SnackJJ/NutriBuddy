@@ -228,6 +228,7 @@ describe("turn (utterance)", () => {
       "turn_start",
       "gate_verdict",
       "step",
+      "context_assembled",
       "step",
       "model_call",
       "gate_verdict",
@@ -4330,6 +4331,7 @@ describe("turn event enrichment (issue #51)", () => {
       "turn_start",
       "step",
       "gate_verdict",
+      "context_assembled",
       "model_call",
       "turn_end",
     ];

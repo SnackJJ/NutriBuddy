@@ -1,8 +1,9 @@
 // pi-agent-core loop (ADR 0009 / RFC 0020 M1).
 //
 // Same RunTurnInput, same AgentEvent sequence, same TerminalResult as the retired run().
-// The model call stays on ModelAdapter, wrapped as pi's streamFn, so stub and
-// live adapters see the messages assembleContext already builds.
+// The model call stays on ModelAdapter. streamFn is the only place a request is
+// built, and it builds it by calling assembleContextV2. pi's transformContext
+// rewrites pi's own transcript, which this loop does not send to the adapter.
 
 import type { AgentTool, AgentEvent as PiEvent } from "@earendil-works/pi-agent-core";
 import type {
@@ -16,8 +17,9 @@ import type {
 
 // Value imports stay dynamic. These packages export only an `import` condition,
 // and the tsx CJS resolver used by eval scripts cannot load that map.
+import { assembleContextV2 } from "../context/assemble";
+import { createSummaryCache } from "../context/summarizer";
 import {
-  assembleContext,
   assemblePinnedRegion,
   buildTemplatePromptSection,
   DEFAULT_SYSTEM_PROMPT,
@@ -328,10 +330,17 @@ export async function* runWithPi(
 ): AsyncGenerator<AgentEvent, TurnResult, undefined> {
   const {
     userInput,
+    userId,
     adapter,
     tracer,
     eventLog,
     history = [],
+    summarizer,
+    summaryCache = createSummaryCache(),
+    contextBudget,
+    coreMemory,
+    recalledMemory,
+    todayState,
     systemPrompt = DEFAULT_SYSTEM_PROMPT,
     tier = "flash",
     thinking = true,
@@ -382,7 +391,9 @@ export async function* runWithPi(
   };
   const pinnedText = assemblePinnedRegion(pinned);
 
-  const working: ChatMessage[] = [...history];
+  // Raw transcript of this turn. The model never sees it directly.
+  const transcript: ChatMessage[] = [];
+  let notice: string | undefined;
   const failedCalls = new Map<string, string>();
   const repeats = new Map<string, number>();
   const seenObservations = new Set<string>();
@@ -419,7 +430,7 @@ export async function* runWithPi(
       newFactsThisStep = true;
     }
     if (outcome.kind === "infra_error") crashed = true;
-    working.push(toolMessage(toolCall, deriveToolResult(outcome).result));
+    transcript.push(toolMessage(toolCall, deriveToolResult(outcome).result));
   };
 
   const agentTools: AgentTool[] = [];
@@ -470,7 +481,33 @@ export async function* runWithPi(
         return errorStream(createAssistantMessageEventStream, error.message, "aborted");
       }
 
-      const messages = assembleContext({ pinned, history: working, userInput: modelUserInput });
+      let assembled;
+      try {
+        assembled = await assembleContextV2({
+          pinned,
+          history,
+          transcript,
+          userInput: modelUserInput,
+          notice,
+          coreMemory,
+          recalledMemory,
+          todayState,
+          budget: contextBudget,
+          summarizer,
+          summaryCache,
+          userId,
+        });
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        bridge.fail(error);
+        return errorStream(createAssistantMessageEventStream, error.message, "error");
+      }
+      const messages = assembled.messages;
+      tracer.record({
+        step,
+        type: "context_assembled",
+        payload: JSON.stringify({ sections: assembled.sections }),
+      });
       tracer.record({ step, type: "model_prompt", payload: renderPrompt(messages) });
       eventLog?.record({
         type: "model_call",
@@ -520,7 +557,7 @@ export async function* runWithPi(
       if (!hadTools) reply = lastContent;
 
       if (hadTools && !submit) {
-        working.push(assistantToolMessage(response.content, toolCalls));
+        transcript.push(assistantToolMessage(response.content, toolCalls));
       }
 
       const blocks: AssistantMessage["content"] = [];
@@ -554,14 +591,14 @@ export async function* runWithPi(
           name: call.name,
           message: `tool "${call.name}" not found — no handler registered`,
         };
-        working.push(toolMessage(call, deriveToolResult(outcome).result));
+        transcript.push(toolMessage(call, deriveToolResult(outcome).result));
         failedCalls.set(callSignature(call), outcome.message);
         bridge.push(observeFromOutcome(step, outcome));
         return { block: true, reason: outcome.message };
       }
       if (dispatchStopped !== null && call.name !== SUBMIT_ANSWER_TOOL) {
         suppressedObserves.add(toolCall.id);
-        working.push(toolMessage(call, `${dispatchStopped} Answer with submit_answer.`));
+        transcript.push(toolMessage(call, `${dispatchStopped} Answer with submit_answer.`));
         return { block: true, reason: `${dispatchStopped} Answer with submit_answer.` };
       }
       const signature = callSignature(call);
@@ -570,7 +607,7 @@ export async function* runWithPi(
         suppressedObserves.add(toolCall.id);
         repeats.set(signature, (repeats.get(signature) ?? 0) + 1);
         const guidance = repeatGuidance(call.name, previous, repeats.get(signature) ?? 1);
-        working.push(toolMessage(call, guidance));
+        transcript.push(toolMessage(call, guidance));
         return { block: true, reason: guidance };
       }
 
@@ -649,10 +686,7 @@ export async function* runWithPi(
           dispatchStopped = `This turn has already made ${toolCallsMade} tool calls without finishing.`;
         }
         if (dispatchStopped !== null) {
-          working.push({
-            role: "system",
-            content: `${dispatchStopped} Use the observations you already have and call submit_answer with your final answer now.`,
-          });
+          notice = `${dispatchStopped} Use the observations you already have and call submit_answer with your final answer now.`;
         }
       }
       if (hadTools) {
@@ -664,7 +698,7 @@ export async function* runWithPi(
         return undefined;
       }
       if (!stopForStep) {
-        working.push({ role: "assistant", content: lastContent });
+        transcript.push({ role: "assistant", content: lastContent });
         if (step >= maxSteps) {
           stopReason = "max_steps";
           noteMaxSteps();

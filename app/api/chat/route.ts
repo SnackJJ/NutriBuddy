@@ -9,6 +9,9 @@ import { waitUntil } from "@vercel/functions";
 import { cloudPorts } from "@/host/cloudPorts";
 import { chat } from "@/host/routes/chat";
 
+// The cloud host wires the flash summarizer (`cloudPorts.createSummarizer`).
+// This adapter does not build a second one.
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 

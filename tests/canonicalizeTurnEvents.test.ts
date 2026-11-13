@@ -46,6 +46,35 @@ function turnEnd(
 }
 
 describe("canonicalizeTurnEvents (RFC 0001 Appendix A)", () => {
+  it("keeps context section token counts and neutralizes the timestamp", () => {
+    const events: AnyTurnEvent[] = [
+      {
+        schema: SCHEMA_VERSION,
+        type: "context_assembled",
+        seq: 3,
+        timestamp: "2026-11-13T00:00:00.000Z",
+        step: 1,
+        sections: [
+          { name: "stablePrefix", tokens: 12, budget: 8192 },
+          { name: "coreMemory", tokens: 0, budget: 1024 },
+          { name: "recalledMemory", tokens: 0, budget: 1536 },
+          { name: "todayState", tokens: 0, budget: 1024 },
+          { name: "conversation", tokens: 4, budget: 6144 },
+          { name: "turnInput", tokens: 1, budget: 2048 },
+        ],
+      },
+    ];
+
+    const canonical = canonicalizeTurnEvents(events);
+    const event = canonical[0] as {
+      timestamp: string;
+      sections: { name: string; tokens: number }[];
+    };
+    expect(event.timestamp).toBe("<ts>");
+    expect(event.sections[0]).toEqual({ name: "stablePrefix", tokens: 12, budget: 8192 });
+    expect(event.sections).toHaveLength(6);
+  });
+
   it("maps the same proposal id to the same placeholder across events", () => {
     const rawId = "proposal-aaa-111";
     const events: AnyTurnEvent[] = [

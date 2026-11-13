@@ -202,6 +202,8 @@ function timelineDetail(event: AnyTurnEvent, options: RedactionOptions): string 
     }
     case "gate_verdict":
       return `${event.checkpoint} ${event.verdict} ${event.checkName}`;
+    case "context_assembled":
+      return event.sections.map((section) => `${section.name}=${section.tokens}`).join(" ");
     case "model_call": {
       const cost = event.costUsd === undefined ? "-" : `$${event.costUsd}`;
       return `model=${event.model} latency=${event.latencyMs ?? "-"}ms cost=${cost}`;

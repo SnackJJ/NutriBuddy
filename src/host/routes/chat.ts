@@ -325,6 +325,8 @@ export async function chat(
     tracer,
     trace,
     crashReply,
+    summarizer: ports.createSummarizer?.(adapter),
+    summaryCache: ports.summaryCache,
     sessionUserId,
     history: getRequestHistory(body, turnInput),
     catalog: ports.catalog,

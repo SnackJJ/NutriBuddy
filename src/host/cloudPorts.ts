@@ -35,6 +35,7 @@ import { createSupabaseProposalStore } from "@/lib/proposalStore";
 import { createSupabaseQueryRunner } from "@/lib/sqlQueryRunner";
 import { loadUserSafetyContext } from "@/lib/userSafetyContext";
 import { createSupabaseTraceStore } from "@/harness/supabaseTraceStore";
+import { createFlashSummarizer, sharedSummaryCache } from "@/agent/context/summarizer";
 import { DeepSeekAdapter } from "@/harness/modelAdapter";
 import type { TraceStore } from "@/harness/traceStore";
 import {
@@ -316,6 +317,8 @@ export function createCloudPorts(): HostPorts {
       assertVerifiedSessionSubject(asCloudSession(session) as VerifiedSession),
     createScoped,
     createModelAdapter: () => new DeepSeekAdapter(),
+    createSummarizer: createFlashSummarizer,
+    summaryCache: sharedSummaryCache,
     loadPinnedEvidence: loadPinnedEvidenceOnce,
   };
 }

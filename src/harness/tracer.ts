@@ -17,6 +17,7 @@ export const TRACE_EVENT_TYPES = [
   "tool_call",
   "observation",
   "model_call_usage",
+  "context_assembled",
 ] as const;
 
 export type TraceEventType = (typeof TRACE_EVENT_TYPES)[number];

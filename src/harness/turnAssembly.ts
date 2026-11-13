@@ -13,6 +13,8 @@ import type {
   ProposalStore,
 } from "./logMeal";
 import type { TraceStore } from "./traceStore";
+import type { ContextBudget } from "../agent/context/budget";
+import type { Summarizer, SummaryCache } from "../agent/context/summarizer";
 import type { TurnEvidenceSet, TurnPorts, TurnResult, TurnRetrieval } from "./turn";
 import type { CitationRegistry } from "./citationGate";
 import { resolveConfirmPorts } from "./turn";
@@ -76,6 +78,13 @@ export interface CreateTurnAssemblyInput {
   readonly trace?: TraceStore;
   /** Fatal-error reply policy (§3.6) — see {@link TurnPorts.crashReply}. */
   readonly crashReply?: (error: unknown) => string | undefined;
+  /** Flash summarizer. Absent: the turn does not compress history. */
+  readonly summarizer?: Summarizer;
+  readonly summaryCache?: SummaryCache;
+  readonly contextBudget?: ContextBudget;
+  readonly coreMemory?: string;
+  readonly recalledMemory?: string;
+  readonly todayState?: string;
   /**
    * When true (default for utterance with tools intent), require tools + toolSchemas
    * together. Anonymous utterance without tools is allowed.
@@ -186,6 +195,12 @@ export function createTurnAssembly(
     interactionStore: input.interactionStore,
     trace: input.trace,
     crashReply: input.crashReply,
+    summarizer: input.summarizer,
+    summaryCache: input.summaryCache,
+    contextBudget: input.contextBudget,
+    coreMemory: input.coreMemory,
+    recalledMemory: input.recalledMemory,
+    todayState: input.todayState,
   };
 
   // Double-check confirm resolution matches RFC 0001 ConfirmPorts

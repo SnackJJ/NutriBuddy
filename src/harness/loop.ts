@@ -1,6 +1,8 @@
 // Loop bounds and the turn input the pi runtime executes.
 // The ReAct body that used to live here is in archive/legacy-loop/.
 
+import type { ContextBudget } from "../agent/context/budget";
+import type { Summarizer, SummaryCache } from "../agent/context/summarizer";
 import type { TurnRetrieval } from "./turn";
 import type {
   ChatMessage,
@@ -94,6 +96,18 @@ export interface RunTurnInput {
   readonly retrievedEvidence?: string;
   /** Retrieval provenance for this turn (RFC 0013 §5); see {@link TurnRetrieval}. */
   readonly retrievalProvenance?: TurnRetrieval;
+  /**
+   * Conversation summary port (RFC 0020 M2). Absent means history is not
+   * compressed, so a turn that does not wire one behaves as it did before.
+   */
+  readonly summarizer?: Summarizer;
+  /** Cache of summaries keyed by the covered turn-id range. */
+  readonly summaryCache?: SummaryCache;
+  readonly contextBudget?: ContextBudget;
+  /** M3 fills these. Empty sections add no messages and do not touch the prefix. */
+  readonly coreMemory?: string;
+  readonly recalledMemory?: string;
+  readonly todayState?: string;
 }
 
 export type TurnResult = TerminalResult;

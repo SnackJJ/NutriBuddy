@@ -5,6 +5,8 @@
 // The route handler is thin — just wires parsed inputs into the Turn Seam.
 
 import type { ChatMessage } from "../harness/types";
+import type { ContextBudget } from "../agent/context/budget";
+import type { Summarizer, SummaryCache } from "../agent/context/summarizer";
 import type { TurnEvidenceSet, TurnInput, TurnPorts, TurnRetrieval } from "../harness/turn";
 import type { CitationRegistry } from "../harness/citationGate";
 import type { Tracer } from "../harness/tracer";
@@ -170,6 +172,10 @@ export interface BuildChatTurnPortsInput {
   readonly retrievedEvidence?: string;
   /** What retrieval contributed, for the trace (RFC 0013 §5). */
   readonly retrievalProvenance?: TurnRetrieval;
+  /** Default flash summarizer. Absent: history is not compressed. */
+  readonly summarizer?: Summarizer;
+  readonly summaryCache?: SummaryCache;
+  readonly contextBudget?: ContextBudget;
 }
 
 /**
@@ -236,6 +242,9 @@ export function assembleChatTurnPorts(
     citationRegistry: input.citationRegistry,
     retrievedEvidence: input.retrievedEvidence,
     retrievalProvenance: input.retrievalProvenance,
+    summarizer: input.summarizer,
+    summaryCache: input.summaryCache,
+    contextBudget: input.contextBudget,
     crashReply: input.crashReply,
     requireTools: input.requireTools,
   });
