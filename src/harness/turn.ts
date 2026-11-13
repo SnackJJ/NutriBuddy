@@ -58,6 +58,9 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
 /**
  * Bump minor for compatible additions, major for breaking event-shape changes.
  *
+ * 1.13.0 adds optional `overBudget` on `context_assembled` sections. A section
+ * that is kept whole past its budget says so instead of being cut.
+ *
  * 1.12.0 adds `context_assembled` (RFC 0020 M2): one event per model request
  * with the token count of each context section. Additive. A reader that only
  * knows 1.11.0 events skips the type it does not recognize.
@@ -73,7 +76,7 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
  * events stays correct — which is the point of the minor bump and the reason the
  * new fields land *before* the assertions that use them.
  */
-export const SCHEMA_VERSION = "1.12.0";
+export const SCHEMA_VERSION = "1.13.0";
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CONFIRM_PORTS_INCOMPLETE = "confirm_ports_incomplete";
 
@@ -586,7 +589,8 @@ function isContextSectionReport(value: unknown): value is ContextSectionReport {
     typeof record.name === "string" &&
     (CONTEXT_SECTION_NAMES as readonly string[]).includes(record.name) &&
     typeof record.tokens === "number" &&
-    typeof record.budget === "number"
+    typeof record.budget === "number" &&
+    (record.overBudget === undefined || typeof record.overBudget === "boolean")
   );
 }
 

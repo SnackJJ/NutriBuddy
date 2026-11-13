@@ -76,6 +76,61 @@ describe("context engine", () => {
     expect(turnA.length).toBeGreaterThan(0);
   });
 
+  it("places this turn's user input before its transcript, and each tool result after its call", async () => {
+    const assembled = await assembleContextV2({
+      pinned,
+      history: [
+        { role: "user", content: "PRIOR", turnId: "t-1" },
+        { role: "assistant", content: "prior reply" },
+      ],
+      userInput: "THIS-TURN",
+      transcript: [
+        {
+          role: "assistant",
+          content: "",
+          tool_calls: [
+            {
+              id: "call-1",
+              type: "function",
+              function: { name: "query_catalog", arguments: "{}" },
+            },
+          ],
+        },
+        { role: "tool", tool_call_id: "call-1", content: "TOOL-RESULT" },
+      ],
+      notice: "NOTICE",
+    });
+    const contents = assembled.messages.map((message) => message.content);
+    const userAt = contents.indexOf("THIS-TURN");
+    const toolAt = assembled.messages.findIndex((message) => message.role === "tool");
+    const assistantAt = assembled.messages.findIndex((message) => message.tool_calls !== undefined);
+    expect(contents.indexOf("PRIOR")).toBeLessThan(userAt);
+    expect(userAt).toBeLessThan(assistantAt);
+    expect(toolAt).toBe(assistantAt + 1);
+    expect(assembled.messages[toolAt]?.tool_call_id).toBe(
+      assembled.messages[assistantAt]?.tool_calls?.[0]?.id,
+    );
+    expect(assembled.messages.at(-1)).toEqual({ role: "system", content: "NOTICE" });
+  });
+
+  it("keeps an over-budget user input whole and marks the section", async () => {
+    const question = "问".repeat(12);
+    const assembled = await assembleContextV2({
+      pinned,
+      history: [],
+      userInput: question,
+      budget: { ...DEFAULT_CONTEXT_BUDGET, turnInput: 4 },
+    });
+    const user = assembled.messages.find((message) => message.role === "user");
+    expect(user?.content).toBe(question);
+    expect(assembled.sections.find((section) => section.name === "turnInput")).toEqual({
+      name: "turnInput",
+      tokens: 12,
+      budget: 4,
+      overBudget: true,
+    });
+  });
+
   it("truncates a section to its token budget and leaves the prefix whole", async () => {
     const recalled = "记".repeat(40);
     const assembled = await assembleContextV2({

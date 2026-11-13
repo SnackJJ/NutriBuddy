@@ -1,9 +1,10 @@
 // The only assembly entry for text the model is shown (RFC 0020 M2).
 //
-// Order: stable prefix, core memory, recalled memory, today state, conversation,
-// turn input. The stable prefix is `assemblePinnedRegion` unchanged. Empty
-// optional sections add no messages, so a turn with no memory and no overflow
-// matches `assembleContext`.
+// Order: stable prefix, core memory, recalled memory, today state, prior
+// conversation, this turn's user input, this turn's transcript, then a stall
+// notice. The stable prefix is `assemblePinnedRegion` unchanged. Empty optional
+// sections add no messages, so a turn with no memory and no overflow matches
+// `assembleContext`.
 
 import { assemblePinnedRegion, type PinnedRegion } from "../../harness/contextAssembler";
 import type { ChatMessage } from "../../harness/types";
@@ -27,7 +28,7 @@ export interface AssembleContextV2Input {
   readonly history?: readonly ChatMessage[];
   readonly transcript?: readonly ChatMessage[];
   readonly userInput: string;
-  /** Loop notice (stall). Placed after the transcript and before the question. */
+  /** Loop notice (stall). Placed after this turn's transcript. */
   readonly notice?: string;
   readonly coreMemory?: string;
   readonly recalledMemory?: string;
@@ -92,10 +93,8 @@ async function loadSummary(
   return summary;
 }
 
-async function fitConversation(
+async function fitHistory(
   history: readonly ChatMessage[],
-  transcript: readonly ChatMessage[],
-  notice: string | undefined,
   budget: number,
   estimate: TokenEstimator,
   summarizer: Summarizer | undefined,
@@ -103,29 +102,27 @@ async function fitConversation(
   userId: string | undefined,
 ): Promise<ChatMessage[]> {
   const priorTurns = groupTurns(history);
-  const tail: ChatMessage[] = [
-    ...transcript,
-    ...(notice ? [{ role: "system" as const, content: notice }] : []),
-  ];
   const priorMessages = priorTurns.flatMap((turn) => turn.messages);
-  const tailTokens = count(tail, estimate);
-  if (!summarizer || count(priorMessages, estimate) + tailTokens <= budget) {
-    return [...priorMessages, ...tail];
+  if (!summarizer || count(priorMessages, estimate) <= budget) {
+    return priorMessages;
   }
 
   let drop = 0;
-  while (drop < priorTurns.length && count(priorTurns.slice(drop).flatMap((turn) => turn.messages), estimate) + tailTokens > budget) {
+  while (
+    drop < priorTurns.length &&
+    count(priorTurns.slice(drop).flatMap((turn) => turn.messages), estimate) > budget
+  ) {
     drop += 1;
   }
   const covered = priorTurns.slice(0, drop);
   const kept = priorTurns.slice(drop).flatMap((turn) => turn.messages);
-  if (covered.length === 0) return [...kept, ...tail];
+  if (covered.length === 0) return kept;
 
   const summary = await loadSummary(covered, summarizer, cache, userId);
-  const room = Math.max(0, budget - count(kept, estimate) - tailTokens);
+  const room = Math.max(0, budget - count(kept, estimate));
   const text = truncateToTokenBudget(`[CONVERSATION SUMMARY]\n${summary}`, room, estimate);
   const head: ChatMessage[] = text.length > 0 ? [{ role: "user", content: text }] : [];
-  return [...head, ...kept, ...tail];
+  return [...head, ...kept];
 }
 
 /** Assemble one model request. This is the only function that may build it. */
@@ -137,32 +134,39 @@ export async function assembleContextV2(input: AssembleContextV2Input): Promise<
   const core = labeled("CORE MEMORY", input.coreMemory, budget.coreMemory, estimate);
   const recalled = labeled("RECALLED MEMORY", input.recalledMemory, budget.recalledMemory, estimate);
   const today = labeled("TODAY STATE", input.todayState, budget.todayState, estimate);
-  const conversation = await fitConversation(
+  const historyMessages = await fitHistory(
     input.history ?? [],
-    input.transcript ?? [],
-    input.notice,
     budget.conversation,
     estimate,
     input.summarizer,
     cache,
     input.userId,
   );
-  const turnInput = truncateToTokenBudget(input.userInput, budget.turnInput, estimate);
+  const transcript = input.transcript ?? [];
+  const turnTokens = estimate(input.userInput);
   const messages: ChatMessage[] = [
     { role: "system", content: stablePrefix },
     ...(core ? [core] : []),
     ...(recalled ? [recalled] : []),
     ...(today ? [today] : []),
-    ...conversation,
-    { role: "user", content: turnInput },
+    ...historyMessages,
+    { role: "user", content: input.userInput },
+    ...transcript,
+    ...(input.notice ? [{ role: "system" as const, content: input.notice }] : []),
   ];
+  const section = (
+    name: ContextSectionReport["name"],
+    tokens: number,
+    limit: number,
+  ): ContextSectionReport =>
+    tokens > limit ? { name, tokens, budget: limit, overBudget: true } : { name, tokens, budget: limit };
   const sections: ContextSectionReport[] = [
-    { name: "stablePrefix", tokens: estimate(stablePrefix), budget: budget.stablePrefix },
-    { name: "coreMemory", tokens: core ? estimate(core.content) : 0, budget: budget.coreMemory },
-    { name: "recalledMemory", tokens: recalled ? estimate(recalled.content) : 0, budget: budget.recalledMemory },
-    { name: "todayState", tokens: today ? estimate(today.content) : 0, budget: budget.todayState },
-    { name: "conversation", tokens: count(conversation, estimate), budget: budget.conversation },
-    { name: "turnInput", tokens: estimate(turnInput), budget: budget.turnInput },
+    section("stablePrefix", estimate(stablePrefix), budget.stablePrefix),
+    section("coreMemory", core ? estimate(core.content) : 0, budget.coreMemory),
+    section("recalledMemory", recalled ? estimate(recalled.content) : 0, budget.recalledMemory),
+    section("todayState", today ? estimate(today.content) : 0, budget.todayState),
+    section("conversation", count(historyMessages, estimate), budget.conversation),
+    section("turnInput", turnTokens, budget.turnInput),
   ];
   return { messages, stablePrefix, sections };
 }

@@ -34,4 +34,6 @@ export interface ContextSectionReport {
   readonly name: ContextSectionName;
   readonly tokens: number;
   readonly budget: number;
+  /** Set when the section is over its budget and was kept whole. */
+  readonly overBudget?: boolean;
 }
