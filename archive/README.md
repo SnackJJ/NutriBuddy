@@ -1,0 +1,1 @@
+- `legacy-loop/`: the in-tree ReAct body, retired once pi-agent-core became the only loop (RFC 0020 M1). Not compiled or tested.

@@ -6,7 +6,6 @@ import { runHarnessEval } from "../src/eval/harness-runner";
 import { generateReport } from "../src/eval/reporter";
 import type { BareResult, HarnessResult } from "../src/eval/types";
 import { Tracer } from "../src/harness/tracer";
-import { run } from "../src/harness/loop";
 import type {
   ModelAdapter,
   ModelRequest,

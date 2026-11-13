@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { run, type RunTurnInput } from "../src/harness/loop";
+import { type RunTurnInput } from "../src/harness/loop";
+import { runWithPi as run } from "../src/agent/runtime/piLoop";
 import { Tracer } from "../src/harness/tracer";
 import { EventLog, type LogEvent } from "../src/harness/eventLog";
 import { fixedDeps } from "./helpers/eventLog";

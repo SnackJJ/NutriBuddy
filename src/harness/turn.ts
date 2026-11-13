@@ -1,7 +1,8 @@
 // Turn Seam: the single harness entry point (issue #29 / PRD v2 section 4).
 // Schema version follows SemVer for event-shape changes.
 
-import { run, type RunTurnInput } from "./loop";
+import { type RunTurnInput } from "./loop";
+import { runWithPi } from "../agent/runtime/piLoop";
 import type {
   AgentEvent,
   ChatMessage,
@@ -1244,7 +1245,7 @@ async function* runUtteranceTurn(
       );
     }
 
-    const gen = run({
+    const gen = runWithPi({
       ...createRunTurnInput(input, ports, inputDirective),
       history,
     });
