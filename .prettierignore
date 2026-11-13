@@ -2,3 +2,8 @@ node_modules/
 .next/
 .sandcastle/
 package-lock.json
+# Desktop generated output (gitignored too; never format build artifacts).
+desktop/dist/
+desktop/ui-out/
+desktop/.build-main/
+desktop/.ui-stage/

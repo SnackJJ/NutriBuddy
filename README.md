@@ -41,6 +41,25 @@ npm run dev                          # http://localhost:3000
 | `npm run export:traces` / `npm run prune:traces` | 轨迹导出（默认脱敏）/ 90 天滚动保留（默认 dry-run） |
 | `npm run create:user` | 白名单方案 A：为指定邮箱建号（需 service role） |
 
+## 桌面版（本地优先）
+
+`docs/adr/0008` / `docs/rfc/0019`：Windows 为目标平台的 Electron 桌面版。harness、数据、检索全部在本机运行，
+只有模型调用联网；数据在 `%APPDATA%\NutriBuddy`（Windows）或 `~/.config/NutriBuddy`（Linux）。
+
+```bash
+npm run desktop:dev        # 开发启动（WSL 下自动用 DISPLAY=:0 + --no-sandbox，并加 --disable-gpu-compositing）
+npm run desktop:smoke      # 无头冒烟：窗口 / 协议 / 本地一轮 turn / 首启密钥
+npm run desktop:dist       # 产 Windows zip（dist-electron/NutriBuddy-<version>-win-x64.zip）
+npm run desktop:dist:linux # 产 Linux dir，用来验证 packaged 路径解析
+npm run desktop:dist:verify# 校验包内 asar / unpacked 布局
+```
+
+首次启动会依次：打开本地 PGlite → 重放 17 个迁移（约 3s）→ 导入 707 条语料向量（约 1.3s）→
+首次无密钥时弹出 setup 窗口（供应商 + API Key，`safeStorage` 加密）。检索不可用时是 labelled 降级，不会打挂 turn。
+
+注意：`tests/local/**` 每个文件都会起一个 PGlite 实例（峰值 ~1.2GB），**不要并行跑两套全量测试**，否则会超时；
+`npm test` 自己的并行度是安全的。
+
 ## 数字从哪来
 
 对外可引用的数字全部来自**可复现**的评测产物：

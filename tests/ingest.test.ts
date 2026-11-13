@@ -23,10 +23,17 @@ describe("runtime code has no USDA network dependency", () => {
   });
 
   it("chat API route does not import UsdaClient or createGetFoodNutritionTool", () => {
-    const routeSource = fs.readFileSync("app/api/chat/route.ts", "utf-8");
-    expect(routeSource).not.toMatch(/from.*usda/);
-    expect(routeSource).not.toMatch(/UsdaClient/);
-    expect(routeSource).not.toMatch(/createGetFoodNutritionTool/);
+    // The logic moved to the host route (D4) and the Next file is a thin
+    // adapter; both must stay free of the ingestion-only USDA client.
+    for (const file of [
+      "app/api/chat/route.ts",
+      "src/host/routes/chat.ts",
+    ]) {
+      const routeSource = fs.readFileSync(file, "utf-8");
+      expect(routeSource).not.toMatch(/from.*usda/);
+      expect(routeSource).not.toMatch(/UsdaClient/);
+      expect(routeSource).not.toMatch(/createGetFoodNutritionTool/);
+    }
   });
 
   it("chatApi helpers do not import UsdaClient or createGetFoodNutritionTool", () => {

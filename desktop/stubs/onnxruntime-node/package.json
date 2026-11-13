@@ -1,0 +1,7 @@
+{
+  "name": "onnxruntime-node",
+  "version": "0.0.0-nutribuddy-stub",
+  "description": "Packaging stub: the desktop embedder forces onnxruntime-web (WASM); transformers' unconditional require only needs this module to resolve.",
+  "main": "index.js",
+  "license": "MIT"
+}

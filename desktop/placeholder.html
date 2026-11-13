@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NutriBuddy Desktop</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1f2937;
+        --muted: #6b7280;
+        --paper: #f7f5f0;
+        --card: #fffdf8;
+        --rule: #e5e0d5;
+        --accent: #2563eb;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 32px;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: ui-serif, Georgia, "Times New Roman", serif;
+      }
+      main {
+        width: min(640px, 100%);
+        background: var(--card);
+        border: 1px solid var(--rule);
+        border-radius: 14px;
+        padding: 40px 44px;
+        box-shadow: 0 1px 2px rgb(31 41 55 / 6%);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 28px;
+        letter-spacing: -0.01em;
+      }
+      .kicker {
+        margin: 0 0 24px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      p {
+        margin: 0 0 14px;
+        line-height: 1.65;
+        font-size: 15px;
+      }
+      .note {
+        margin-top: 28px;
+        padding-top: 20px;
+        border-top: 1px solid var(--rule);
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        background: rgb(37 99 235 / 8%);
+        border-radius: 4px;
+        padding: 1px 5px;
+      }
+      ul {
+        margin: 0 0 14px;
+        padding-left: 20px;
+        line-height: 1.75;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="kicker">NutriBuddy Desktop · Placeholder</p>
+      <h1>桌面窗口已启动</h1>
+      <p>
+        这是 Electron 骨架的占位页。之后会被 <code>next export</code> 的静态 UI
+        替换（RFC 0019 D3 / D10）， 并由
+        <code>nutribuddy://app/*</code> 自定义协议把
+        <code>fetch("/api/…")</code> 转发到 <code>src/host/routes/*</code>。
+      </p>
+      <ul>
+        <li>
+          主进程：<code>desktop/main.ts</code>（编译后为
+          <code>desktop/dist/main.js</code>）
+        </li>
+        <li>
+          预加载：<code>desktop/preload.ts</code> 暴露只读的
+          <code>window.__NUTRIBUDDY_DESKTOP__</code>
+        </li>
+        <li>数据与 harness：后续接入 PGlite（D2）与本地 store（D6）</li>
+      </ul>
+      <p class="note">
+        当前页面不读取任何网络资源，也不依赖本地服务器。若要在开发时指向别的渲染器，设置
+        <code>ELECTRON_RENDERER_URL</code> 即可。
+      </p>
+    </main>
+  </body>
+</html>

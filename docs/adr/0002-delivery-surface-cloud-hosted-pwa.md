@@ -6,6 +6,8 @@
 
 NutriBuddy 的用户可达形态是**部署在 Vercel 上的 PWA**。harness 全部在服务端执行，客户端只做 UI 与事件渲染。CLI 不是产品形态，保持为开发与 eval 工具。
 
+> **修订记录（2026-11-06，ADR 0008）**：surface 增至三个——云 PWA 之外新增「本地优先 Electron 桌面」（Windows 目标，harness/数据/检索都在本机）。本 ADR 的决定 1「不做原生 app，不做 Capacitor 包壳」对**云端包壳**仍然成立；桌面端不是包壳，是独立的本地 runtime，见 `docs/adr/0008` 与 `docs/rfc/0019`。决定 3「harness 在服务端」只约束云 PWA；桌面端在自己的进程里跑同一份 harness。
+
 ## 决定
 
 1. **主 surface = PWA**：在现有 Next.js 站点（`app/chat`）上加 manifest、图标、safe-area 适配与移动端 confirm/edit 布局。不做原生 app，不做 Capacitor 包壳。

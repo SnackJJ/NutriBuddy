@@ -10,6 +10,11 @@
     "lint": "next lint",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
+    "desktop:build": "node desktop/scripts/build-main.mjs",
+    "desktop:stage": "node desktop/scripts/stage-ui.mjs",
+    "desktop:dev": "npm run desktop:build && electron --no-sandbox desktop/dist/main.js",
+    "desktop:smoke": "npm run desktop:build && npm run desktop:stage && node desktop/scripts/smoke.mjs && node desktop/scripts/smoke-protocol.mjs && node desktop/scripts/smoke-local.mjs && node desktop/scripts/smoke-setup.mjs",
+    "desktop:dist": "node desktop/scripts/pack.mjs --win",
     "test": "vitest run",
     "eval": "npx tsx src/eval/index.ts",
     "eval:report": "npx tsx src/eval/report.ts",
@@ -20,7 +25,9 @@
     "export:traces": "npx tsx --env-file=.env.local scripts/export-traces.mts",
     "prune:traces": "npx tsx --env-file=.env.local scripts/prune-traces.mts",
     "create:user": "npx tsx --env-file=.env.local scripts/create-user.mts",
-    "verify:migrations": "bash scripts/verify-migrations.sh"
+    "verify:migrations": "bash scripts/verify-migrations.sh",
+    "desktop:dist:linux": "node desktop/scripts/pack.mjs --linux",
+    "desktop:dist:verify": "node desktop/scripts/verify-dist.mjs && node desktop/scripts/verify-packaged.mjs"
   },
   "devDependencies": {
     "@ai-hero/sandcastle": "^0.10.0",
@@ -28,6 +35,8 @@
     "@types/react": "^18.3.31",
     "@types/react-dom": "^18.3.7",
     "autoprefixer": "^10.5.2",
+    "electron": "^45.2.3",
+    "electron-builder": "^26.18.0",
     "eslint": "^8.57.1",
     "eslint-config-next": "^14.2.35",
     "postcss": "^8.5.15",
@@ -37,6 +46,8 @@
     "vitest": "^4.1.9"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.5.15",
+    "@electric-sql/pglite-pgvector": "^0.0.16",
     "@huggingface/transformers": "^4.3.0",
     "@supabase/supabase-js": "^2.108.2",
     "@vercel/functions": "^3.9.7",

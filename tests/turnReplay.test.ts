@@ -155,12 +155,22 @@ describe("replay endpoint surface", () => {
     // RFC 0008 §3.3: the trace tables are written by the service role and read
     // through the owner-only select policies, so the replay route must not be
     // able to see another user's turn even if its id leaks.
-    const source = readFileSync("app/api/turns/[id]/events/route.ts", "utf-8");
+    const source = readFileSync("src/host/routes/turnEvents.ts", "utf-8");
 
-    expect(source).toContain("createUserSupabase");
-    expect(source).toContain("getSessionFromHeader");
+    // D10a: the route asks the host for a user-scoped trace reader; the cloud
+    // host is where the client is chosen. Both halves of the claim are asserted.
+    expect(source).toContain("createTraceReader");
     expect(source).not.toContain("createServerSupabase");
     expect(source).toContain("loadTurnReplay");
+
+    const portsSource = readFileSync("src/host/cloudPorts.ts", "utf-8");
+    expect(portsSource).toContain("createUserSupabase");
+    expect(portsSource).toContain("getSessionFromHeader");
+    const reader = portsSource.slice(
+      portsSource.indexOf("createTraceReader(turnId)"),
+      portsSource.indexOf("loadUserContext()"),
+    );
+    expect(reader).not.toContain("createServerSupabase");
   });
 });
 

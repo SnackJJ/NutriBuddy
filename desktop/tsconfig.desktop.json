@@ -1,0 +1,29 @@
+{
+  "//": "Compiler project for the Electron main/preload processes and the host-route graph they dispatch to. This does NOT compile desktop/main.ts in place: build-main.mjs first copies the entry files plus src/ into desktop/.build-main with @/ specifiers rewritten to relative paths, then runs this project over that tree. TypeScript resolves the Next alias for checking but does not rewrite emitted require() specifiers, so compiling in place would produce runtime-unresolvable imports. Kept out of the root tsconfig so `npm run typecheck` keeps checking only the app/tests project.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "node16",
+    "moduleResolution": "node16",
+    "types": ["node"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "rootDir": ".build-main",
+    "outDir": "dist",
+    "noEmit": false,
+    "sourceMap": true,
+    "declaration": false,
+    "removeComments": false
+  },
+  "files": [
+    ".build-main/main.ts",
+    ".build-main/preload.ts",
+    ".build-main/router.ts",
+    ".build-main/smoke.ts",
+    ".build-main/secrets.ts",
+    ".build-main/setup/preload.ts"
+  ]
+}

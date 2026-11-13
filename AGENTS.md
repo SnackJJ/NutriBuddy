@@ -14,7 +14,7 @@ Product prose in `docs/PRD-v2.md` is **context, not architecture**. It never win
 ## Principles (stable)
 
 - **Harness first**: own loop / context / memory / verification / trace; libraries only fill pipes (model call, vectors, rerank).
-- **Out of scope**: LangGraph/CrewAI-style frameworks; photo logging; native app (early); on-device inference / RL (→ NutriMind).
+- **Out of scope**: LangGraph/CrewAI-style frameworks; photo logging; on-device inference / RL (→ NutriMind); native app (early) — **except** the local-first desktop track in `docs/adr/0008` (Electron, Windows target; see `docs/rfc/0019`).
 - **Stack**: TypeScript; Next.js + Supabase + self-built harness.
 - **Topology**: single agent. Model chooses and narrates; facts / numbers / entities / writes are defined and checked by deterministic code.
 - **Test seam**: one `turn` boundary — tagged input + injected ports → schema-versioned event stream → exactly one terminal event.
@@ -55,6 +55,11 @@ npm run prune:traces     # 90 天滚动保留（默认 dry-run，`--apply` 才�
 npm run create:user      # 建号（白名单方案 A，RFC 0010；需 .env.local）
 npm run eval
 npm run eval:report -- --live --traces   # 报告：scripted 默认；--live 需模型 key（默认走 commandcode 网关，NUTRIBUDDY_MODEL_PROVIDER=deepseek 可直连）
+
+# 桌面版（ADR 0008 / RFC 0019；本地优先，数据在本机）
+npm run desktop:dev       # WSL 下自动 DISPLAY=:0 + --no-sandbox
+npm run desktop:smoke     # 无头冒烟：窗口 / 协议 / 本地 turn / 首启密钥
+npm run desktop:dist      # Windows zip → dist-electron/
 ```
 
 **Toolchain**: the lock file's author and its validator must be the same npm. CI pins `npm@11.6.2` (`.github/workflows/eval.yml`); regenerate a lock with that same version, never with whatever `npm -v` happens to say — a lock written by one npm major and checked by another fails `npm ci` on a file that neither side considers wrong. Regenerate with `npm install --package-lock-only`.

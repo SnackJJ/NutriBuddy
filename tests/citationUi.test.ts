@@ -106,7 +106,7 @@ describe("the chat page's use of it (#112)", () => {
 });
 
 describe("the route's citation index (#112)", () => {
-  const routeSource = () => readFileSync("app/api/chat/route.ts", "utf-8");
+  const routeSource = () => readFileSync("src/host/routes/chat.ts", "utf-8");
 
   it("ships the index with the same load that produced the evidence set", () => {
     const source = routeSource();

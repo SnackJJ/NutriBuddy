@@ -1,0 +1,7 @@
+# Generated build inputs/outputs — never committed.
+dist/
+release/
+ui-out/
+.build-main/
+.ui-stage/
+embed-assets/

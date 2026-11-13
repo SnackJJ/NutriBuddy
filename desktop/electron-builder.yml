@@ -1,0 +1,120 @@
+# REFERENCE CONFIG — NOT the file electron-builder reads during a release.
+#
+# `npm run desktop:dist` / `desktop:dist:linux` run desktop/scripts/pack.mjs,
+# which freezes the mutable app inputs into dist-electron/.pack/ and generates
+# dist-electron/.pack/builder.json (the authoritative config) before invoking
+# electron-builder with the real repository as projectDir. This YAML mirrors the
+# same settings (targets, asarUnpack, stubs, extraMetadata) for humans and for a
+# direct `electron-builder --config desktop/electron-builder.yml` on a stable
+# working tree; if the two ever disagree, pack.mjs wins.
+
+# electron-builder configuration for the desktop surface (RFC 0019 D11).
+#
+# Layout produced (win zip/dir and linux dir):
+#   resources/app.asar                       compiled main + exported UI + node_modules
+#   resources/app.asar.unpacked/
+#     desktop/embed-assets/**                ORT loader/wasm + gte-small q8 model
+#     supabase/migrations/**                 migrations replayed by the local PGlite DB
+#     node_modules/@electric-sql/pglite/dist/{pglite.wasm,initdb.wasm,pglite.data}
+#     node_modules/@electric-sql/pglite-pgvector/dist/vector.tar.gz
+#
+# Runtime path expectations (D10d wires these in main; the layout is fixed here):
+#   ui:          app.getAppPath()/desktop/ui-out        (asar, read through Electron fs)
+#   migrations:  app.getAppPath()/supabase/migrations   (asarUnpacked, read via asar fs)
+#                or NUTRIBUDDY_MIGRATIONS_DIR
+#   embed:       app.getAppPath()/desktop/embed-assets  (asarUnpacked)
+#                or NUTRIBUDDY_EMBED_ASSETS
+appId: app.nutribuddy.desktop
+productName: NutriBuddy
+copyright: Copyright © 2026 NutriBuddy
+
+directories:
+  output: dist-electron
+  buildResources: desktop/build
+
+files:
+  - desktop/dist/**
+  - desktop/ui-out/**
+  - desktop/embed-assets/**
+  - desktop/placeholder.html
+  - supabase/migrations/**
+  - package.json
+
+  # ── production dependencies: keep only what the desktop runtime loads ──
+  # electron-builder copies production dependencies automatically; the compiled
+  # main graph requires @electric-sql/pglite(+pgvector) and zod, and the D8
+  # local embedder lazily imports @huggingface/transformers + onnxruntime-web.
+  # Everything the Next app needs is dead weight in a packaged desktop app.
+  - "!node_modules/next/**"
+  - "!node_modules/@next/**"
+  - "!node_modules/react/**"
+  - "!node_modules/react-dom/**"
+  - "!node_modules/@supabase/**"
+  - "!node_modules/@vercel/**"
+
+  # 548 MB of native ONNX binaries; the embedder forces the WASM backend.
+  # A tiny stub keeps transformers' unconditional require("onnxruntime-node")
+  # resolvable (see desktop/stubs/onnxruntime-node/index.js).
+  - "!node_modules/onnxruntime-node/**"
+
+  # sharp is only used by transformers' image pipeline (text-only embedder here)
+  # and the WSL-installed copy carries linux-x64 `.node` binaries that must not
+  # end up in a Windows package. Stubbed for the same reason as onnxruntime-node.
+  - "!node_modules/sharp/**"
+  - "!node_modules/@img/**"
+
+  # transformers downloads/caches models into its package dir during tests.
+  - "!node_modules/@huggingface/transformers/.cache/**"
+
+  # ORT-web's own wasm/map copies are replaced by desktop/embed-assets/ort
+  # (wasmPaths is pointed there at runtime); keep only its JS/MJS glue.
+  - "!node_modules/onnxruntime-web/dist/*.wasm"
+  - "!node_modules/onnxruntime-web/dist/*.map"
+  - "!node_modules/**/dist/*.map"
+
+  - from: desktop/stubs/onnxruntime-node
+    to: node_modules/onnxruntime-node
+    filter: ["**/*"]
+  - from: desktop/stubs/sharp
+    to: node_modules/sharp
+    filter: ["**/*"]
+
+# Files the runtime reads with real filesystem paths (Electron's asar fs would
+# work for sync reads, but ORT loads `.mjs` through dynamic import and the wasm
+# loader uses file URLs, so these must exist outside the archive).
+asarUnpack:
+  - desktop/embed-assets/**
+  - supabase/migrations/**
+  - node_modules/@electric-sql/pglite/dist/*.wasm
+  - node_modules/@electric-sql/pglite/dist/*.data
+  - node_modules/@electric-sql/pglite-pgvector/dist/*.tar.gz
+  - node_modules/onnxruntime-web/dist/*.mjs
+  - node_modules/onnxruntime-web/dist/*.js
+
+# Root package.json has no "main" (it is a Next app); the packaged app needs one
+# that points at the compiled Electron entry inside the asar.
+extraMetadata:
+  main: desktop/dist/main.js
+  # Root package.json is a Next app (no name/description/author) and is shared
+  # with the cloud lane, so these packaging-only fields live here.
+  name: nutribuddy-desktop
+  description: NutriBuddy desktop — local-first Electron surface
+  author: NutriBuddy
+
+asar: true
+npmRebuild: false
+
+win:
+  target:
+    - zip
+    - dir
+  artifactName: NutriBuddy-${version}-win-${arch}.${ext}
+  # Native resource editing (icon/version) needs wine on Linux; this project
+  # ships an unsigned self-use build, so skip it. Revisit on a Windows runner.
+  signAndEditExecutable: false
+
+linux:
+  target:
+    - dir
+  executableName: nutribuddy
+  category: Utility

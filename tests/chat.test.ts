@@ -185,16 +185,22 @@ describe("chat route request shape", () => {
 // ── Turn path least privilege (issue #62 / ADD §Multi-User) ─────────────
 
 describe("chat route uses the session-scoped client", () => {
-  it("keeps identity and user data on the session client, with one server-side trace door", () => {
-    const routeSource = fs.readFileSync("app/api/chat/route.ts", "utf-8");
+  it("keeps identity and user data on the session client, with the named server-side doors", () => {
+    // D10a: the wiring moved behind HostPorts. The property is unchanged, so it
+    // is asserted on the two files that together own it: the route calls the
+    // ports, and the cloud implementation is where the clients are chosen.
+    const routeSource = fs.readFileSync("src/host/routes/chat.ts", "utf-8");
+    const portsSource = fs.readFileSync("src/host/cloudPorts.ts", "utf-8");
 
     // Issue #62 stands: identity and every user-data store read through the
     // session-scoped client.
-    expect(routeSource).toContain("createUserSupabase");
-    expect(routeSource).toContain("getSessionFromHeader");
+    expect(portsSource).toContain("createUserSupabase");
+    expect(portsSource).toContain("getSessionFromHeader");
+    expect(routeSource).toContain("ports.resolveSession");
+    expect(routeSource).toContain("ports.createScoped");
 
-    // Two paths are allowed to use the service role, and the assertion is
-    // therefore "exactly these two, and no user data on either" rather than
+    // Three paths are allowed to use the service role, and the assertion is
+    // therefore "exactly these three, and no user data on any" rather than
     // "never":
     //
     //   * the trace write (RFC 0008 §3.3). Migration 0011 grants
@@ -205,32 +211,41 @@ describe("chat route uses the session-scoped client", () => {
     //     read-only data that is identical for every user, and it is read once
     //     per instance rather than per request; going through a session client
     //     would mean re-reading it per request for no confidentiality gained.
-    const serviceRoleUses = routeSource.match(/createServerSupabase\(\)/g) ?? [];
-    expect(serviceRoleUses).toHaveLength(2);
+    //   * the profile store (migration 0007). The validated profile API is the
+    //     sole write door, so its store runs on the service role.
+    const serviceRoleUses = portsSource.match(/createServerSupabase\(\)/g) ?? [];
+    expect(serviceRoleUses).toHaveLength(3);
 
-    const traceFactory = routeSource.slice(
-      routeSource.indexOf("function createTraceStore"),
-      routeSource.indexOf("function crashReply"),
+    const traceFactory = portsSource.slice(
+      portsSource.indexOf("function createTraceWriter"),
+      portsSource.indexOf("function createScoped"),
     );
     expect(traceFactory).toContain("createServerSupabase()");
     expect(traceFactory).toContain("createSupabaseTraceStore");
 
-    const evidenceLoader = routeSource.slice(
-      routeSource.indexOf("function evidence()"),
-      routeSource.indexOf("─── Tool wiring"),
+    const evidenceLoader = portsSource.slice(
+      portsSource.indexOf("function loadPinnedEvidenceOnce"),
+      portsSource.indexOf("function createTraceWriter"),
     );
     expect(evidenceLoader).toContain("createServerSupabase()");
     expect(evidenceLoader).toContain("loadPinnedEvidence");
     // The load takes no user identity: it is the same rows for everybody, and a
     // parameter that could scope it would invite a per-user corpus.
     expect(evidenceLoader).not.toContain("sessionUserId");
+
+    const profileStore = portsSource.slice(
+      portsSource.indexOf("get profileStore()"),
+      portsSource.indexOf("readProfile(userId)"),
+    );
+    expect(profileStore).toContain("createServerSupabase()");
+    expect(profileStore).toContain("createSupabaseProfileGateway");
   });
 });
 
 // ── Reject anonymous chat (issue #82 / ADR 0002 上线门槛) ────────────────
 
 describe("chat route rejects unauthenticated requests (issue #82)", () => {
-  const routeSource = () => fs.readFileSync("app/api/chat/route.ts", "utf-8");
+  const routeSource = () => fs.readFileSync("src/host/routes/chat.ts", "utf-8");
 
   it("returns 401 when no session is present", () => {
     const source = routeSource();
@@ -240,10 +255,10 @@ describe("chat route rejects unauthenticated requests (issue #82)", () => {
     expect(source).toMatch(/unauthorized/i);
   });
 
-  it("does not construct DeepSeekAdapter before the session gate", () => {
+  it("does not construct the model adapter before the session gate", () => {
     const source = routeSource();
     const sessionGate = source.search(/if\s*\(\s*!session\s*\)/);
-    const adapterCtor = source.indexOf("new DeepSeekAdapter");
+    const adapterCtor = source.indexOf("ports.createModelAdapter()");
     expect(sessionGate).toBeGreaterThan(-1);
     expect(adapterCtor).toBeGreaterThan(-1);
     expect(sessionGate).toBeLessThan(adapterCtor);
@@ -343,8 +358,12 @@ describe("PWA shell + mobile chat surface (issue #83)", () => {
 
 describe("chat route safety context loading (RFC 0004 §6.4)", () => {
   it("loads safety context via fail-closed helper and returns stable 503 without leaking errors", () => {
-    const source = fs.readFileSync("app/api/chat/route.ts", "utf-8");
-    expect(source).toContain("loadUserSafetyContext");
+    const source = fs.readFileSync("src/host/routes/chat.ts", "utf-8");
+    // D10a: the route calls the port; the cloud host is where the fail-closed
+    // loader lives. Both halves are asserted.
+    expect(source).toContain("scoped.loadUserContext");
+    const portsSource = fs.readFileSync("src/host/cloudPorts.ts", "utf-8");
+    expect(portsSource).toContain("loadUserSafetyContext");
     expect(source).toContain("safety_context_unavailable");
     expect(source).toContain("503");
     expect(source).toContain("console.error");

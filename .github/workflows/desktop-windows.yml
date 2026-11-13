@@ -1,0 +1,66 @@
+# Desktop (Windows) verification.
+#
+# This is the only place a real Windows host can be exercised: the local-first
+# Electron surface (docs/adr/0008, docs/rfc/0019) must start, run its 17-migration
+# PGlite replay, import the corpus and serve a full turn. Everything here is
+# offline — the smoke modes use a scripted model adapter — so no API key is
+# needed and no model spend happens in CI.
+#
+# The repo's rule that live eval never runs on GitHub (AGENTS.md) still holds:
+# this workflow runs scripted smoke only.
+
+name: desktop-windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktop/**"
+      - "src/local/**"
+      - "src/host/**"
+      - "supabase/migrations/**"
+      - ".github/workflows/desktop-windows.yml"
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Pin npm (lock author must equal validator)
+        run: npm install -g npm@11.6.2
+
+      - run: npm ci
+
+      - name: Test suite
+        run: npm test
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build desktop main + stage the static UI
+        run: |
+          npm run desktop:build
+          npm run desktop:stage
+
+      - name: Desktop smoke (window / protocol / local turn / first-run setup)
+        run: npm run desktop:smoke
+
+      - name: Package the Windows zip
+        run: npm run desktop:dist
+
+      - name: Verify package layout
+        run: npm run desktop:dist:verify
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nutribuddy-windows
+          path: dist-electron/NutriBuddy-*-win-x64.zip
+          if-no-files-found: error

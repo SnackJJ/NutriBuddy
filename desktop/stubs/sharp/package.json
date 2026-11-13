@@ -1,0 +1,7 @@
+{
+  "name": "sharp",
+  "version": "0.0.0-nutribuddy-stub",
+  "description": "Packaging stub: the desktop embedder only extracts text features; image preprocessing is never used, and sharp would ship platform-native binaries for the wrong OS.",
+  "main": "index.js",
+  "license": "Apache-2.0"
+}

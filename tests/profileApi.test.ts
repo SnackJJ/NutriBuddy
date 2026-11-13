@@ -309,11 +309,14 @@ describe("cross-tenant profile constraint isolation", () => {
 describe("profile route derives identity from the verified session", () => {
   it("never reads a client-asserted userId; requires the Authorization header", async () => {
     const fs = await import("node:fs");
-    const routeSource = fs.readFileSync("app/api/profile/route.ts", "utf-8");
-
-    expect(routeSource).toContain("getSessionFromHeader");
+    const routeSource = fs.readFileSync("src/host/routes/profile.ts", "utf-8");
+    // D10a: identity comes through the host ports. The route must not accept a
+    // client-asserted id, and the cloud host must verify the header.
+    expect(routeSource).toContain("ports.resolveSession");
     expect(routeSource).not.toContain('searchParams.get("userId")');
     // The only userId mention strips it from the patch body
     expect(routeSource).not.toMatch(/userId.*required/i);
+    const portsSource = fs.readFileSync("src/host/cloudPorts.ts", "utf-8");
+    expect(portsSource).toContain("getSessionFromHeader");
   });
 });

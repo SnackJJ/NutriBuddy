@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NutriBuddy 桌面版交付检查点 · 2026-11-07</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ivory:#FAF9F5; --paper:#FFFFFF; --slate:#141413; --clay:#D97757; --clay-d:#B85C3E;
+    --oat:#E3DACC; --olive:#788C5D; --g100:#F0EEE6; --g200:#E6E3DA; --g300:#D1CFC5;
+    --g500:#87867F; --g700:#3D3D3A;
+    --serif:"Noto Serif SC", ui-serif, Georgia, "Songti SC", serif;
+    --sans:system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ivory);color:var(--slate);font-family:var(--sans);font-size:16px;line-height:1.62;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:48px 32px 80px}
+  @media (max-width:640px){.wrap{padding:32px 18px 56px}}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--g500);display:flex;align-items:center;gap:10px;margin-bottom:18px}
+  .eyebrow::before{content:"";width:24px;height:3px;background:var(--clay);display:block}
+  h1{font-family:var(--serif);font-weight:600;font-size:clamp(30px,4.4vw,52px);line-height:1.1;letter-spacing:-.018em;margin:0 0 18px;text-wrap:balance}
+  h1 em{font-style:italic;color:var(--clay-d)}
+  .deck{font-size:17px;color:var(--g700);max-width:64ch;margin:0 0 30px}
+  section{padding:38px 0 34px;border-bottom:1.5px solid var(--g300)}
+  section:last-of-type{border-bottom:none}
+  h2{font-family:var(--serif);font-weight:600;font-size:clamp(21px,2.4vw,27px);margin:0 0 4px;letter-spacing:-.01em}
+  .sec-num{font-family:var(--mono);font-size:11px;color:var(--clay-d);letter-spacing:.1em}
+  .sec-sub{color:var(--g500);font-size:14px;margin:0 0 18px}
+  p{margin:0 0 14px}
+  code{font-family:var(--mono);font-size:.86em;background:var(--g100);padding:1px 5px;border-radius:3px}
+  a{color:var(--clay-d);text-decoration:underline;text-underline-offset:3px}
+  .tldr{background:var(--paper);border:1.5px solid var(--g300);border-left:4px solid var(--clay);padding:22px 24px;margin-bottom:6px}
+  .tldr ul{margin:0;padding-left:18px}
+  .tldr li{margin-bottom:8px}
+  .tldr li:last-child{margin-bottom:0}
+  .verdict{margin-top:16px;padding-top:14px;border-top:1px solid var(--g200);font-family:var(--serif);font-size:18.5px;line-height:1.5}
+  .verdict b{color:var(--clay-d)}
+  table{width:100%;border-collapse:collapse;font-size:14px;background:var(--paper)}
+  th{text-align:left;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--g500);font-weight:500;padding:10px 12px;border-bottom:1.5px solid var(--g300)}
+  td{padding:10px 12px;border-bottom:1px solid var(--g200);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .tbl-wrap{border:1.5px solid var(--g300);overflow-x:auto;margin:14px 0 20px}
+  .done{color:var(--olive);font-weight:600}
+  .mono{font-family:var(--mono);font-size:12.5px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+  @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--paper);border:1.5px solid var(--g300);padding:14px 16px}
+  .stat .k{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--g500);display:block;margin-bottom:4px}
+  .stat .v{font-family:var(--serif);font-size:24px;letter-spacing:-.01em}
+  .stat .n{font-size:12.5px;color:var(--g500);margin-top:2px}
+  .note{border-left:3px solid var(--oat);padding:2px 0 2px 14px;color:var(--g700);font-size:14.5px;margin:14px 0}
+  .note.warn{border-left-color:var(--clay)}
+  .note .lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--g500);display:block;margin-bottom:2px}
+  ul.tight{margin:8px 0 14px;padding-left:20px}
+  ul.tight li{margin-bottom:6px}
+  ol.tight{margin:8px 0 0;padding-left:20px}
+  ol.tight li{margin-bottom:8px}
+  footer{margin-top:40px;padding-top:16px;border-top:1.5px solid var(--g300);font-family:var(--mono);font-size:11px;color:var(--g500);line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">交付检查点 · 2026-11-07 01:20 · NutriBuddy Desktop</div>
+    <h1>桌面版已打包，并在<em>打包产物里</em>跑通一轮</h1>
+    <p class="deck">
+      流程按你指定的走：Claude Code 出设计 → 拆成工单 → DeepSeek 多 agent 并行实现 → Lead 逐票验收 →
+      Claude Code 独立复审（PASS-WITH-NOTE）→ 按复审意见修完再重打包。现在 Windows zip 已产出，
+      且 <b>Linux 打包产物</b>（同一套 asar 布局与资源路径）实测完成了首启迁移、语料导入、检索命中与完整一轮 turn。
+      唯一没在本机验证的是「Windows 上双击 exe」——这一步只能由你来做。
+    </p>
+  </header>
+
+  <div class="tldr">
+    <ul>
+      <li><b>产物</b>：<code>dist-electron/NutriBuddy-1.0.0-win-x64.zip</code>，193 MiB（Electron 249 MB exe + 35.4 MiB app.asar + 99.9 MiB unpacked）。</li>
+      <li><b>打包产物自证</b>：17 个迁移重放、707 条语料向量导入、检索 5 命中（<code>firstVia=vector</code>）、16 帧 NDJSON、提案→确认→入账 1 行、turns 2 行、零 Supabase 环境变量。</li>
+      <li><b>复审修了三条 major</b>：PGlite 并发下 <code>SET ROLE</code> 串台（真实的 RLS 绕过风险）、packaged 语料分支无校验、打包必需资产漏 <code>chunks.json</code>。全部修复并有并发/负例测试。</li>
+      <li><b>测试</b>：99 files / 1729 tests 全绿，typecheck 0。</li>
+      <li><b>Windows PE 本体也跑了</b>：在 Wine（Windows 二进制兼容层）里执行打包的 <code>NutriBuddy.exe</code>，window / setup / local 三段 smoke 全过——
+        setup 报 <code>encryption:"os-keychain"</code>、密钥文件无明文、二次启动跳过 setup；local 段 17 迁移、707 chunks、检索 5 hits、16 帧、meal 1 行。</li>
+    </ul>
+    <div class="verdict">
+      还差一步：<b>请在 Windows 上解压 zip、运行 <code>NutriBuddy.exe</code></b>，确认首启 setup、迁移与一轮真实对话。
+      这一步做完，目标就完整闭环。
+    </div>
+  </div>
+
+  <section>
+    <div class="sec-num">01</div>
+    <h2>关键数字</h2>
+    <p class="sec-sub">全部来自本机实测。</p>
+    <div class="grid">
+      <div class="stat"><span class="k">测试</span><div class="v">99 / 1729</div><div class="n">文件 / 用例全绿</div></div>
+      <div class="stat"><span class="k">Windows 包</span><div class="v">193 MiB</div><div class="n">未签名 zip，Linux 可产出</div></div>
+      <div class="stat"><span class="k">首启迁移</span><div class="v">3.3s</div><div class="n">17 个；二次启动 0.6s</div></div>
+      <div class="stat"><span class="k">语料导入</span><div class="v">1.4s</div><div class="n">707 chunks / 372 sections</div></div>
+      <div class="stat"><span class="k">检索</span><div class="v">5 hits</div><div class="n">pinned 29 · firstVia=vector</div></div>
+      <div class="stat"><span class="k">一轮 turn</span><div class="v">16 帧</div><div class="n">三簇到达，spread 652ms</div></div>
+      <div class="stat"><span class="k">入账</span><div class="v">1 / 2</div><div class="n">meal_logs 1 行 · turns 2 行</div></div>
+      <div class="stat"><span class="k">原生模块</span><div class="v">0</div><div class="n">包内 0 个 .node</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">02</div>
+    <h2>工单与执行</h2>
+    <p class="sec-sub">每票跑过 `npm test` + `typecheck`；关键票由 Lead 复跑证据。</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:7%">票</th><th style="width:30%">内容</th><th style="width:9%">状态</th><th>验收证据</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">D1</td><td>Electron 骨架 + 脚本</td><td class="done">完成</td><td>窗口 + bridge + smoke</td></tr>
+          <tr><td class="mono">D2</td><td>PGlite 重放 17 迁移</td><td class="done">完成</td><td>17/17；RLS 跨 subject 0 行 / 42501</td></tr>
+          <tr><td class="mono">D3</td><td>静态导出 + 协议 + 流式</td><td class="done">完成</td><td>逐帧 [7,259,509,760]ms；SPA 导航</td></tr>
+          <tr><td class="mono">D4</td><td>宿主无关路由</td><td class="done">完成</td><td>原测试不改即绿；适配器只转发</td></tr>
+          <tr><td class="mono">D5</td><td>本地 query runner</td><td class="done">完成</td><td>6 模板行/列/排序/truncated</td></tr>
+          <tr><td class="mono">D6</td><td>本地 stores ×6</td><td class="done">完成</td><td>trace contract 13 条直打本地实现</td></tr>
+          <tr><td class="mono">D7</td><td>检索 + RRF + 钉住集</td><td class="done">完成</td><td>融合与 fuseRankedChunks 逐字段相等</td></tr>
+          <tr><td class="mono">D8</td><td>WASM embedder + 向量</td><td class="done">完成</td><td>q8 34MB / 707 chunk / 真 WASM 命中</td></tr>
+          <tr><td class="mono">D9</td><td>身份 + 密钥 + 首启</td><td class="done">完成</td><td>三条存储路径；key 不进渲染进程</td></tr>
+          <tr><td class="mono">D10a–c</td><td>HostPorts 注入 / 本地装配 / 桌面切换</td><td class="done">完成</td><td>端到端一轮 turn；零 Supabase</td></tr>
+          <tr><td class="mono">D10d</td><td>首启导入语料 + embedder</td><td class="done">完成</td><td>707 行导入 1.4s；pinned 29</td></tr>
+          <tr><td class="mono">D11</td><td>Windows 打包</td><td class="done">完成</td><td>zip 193 MiB；0 个 .node；unpacked 齐全</td></tr>
+          <tr><td class="mono">D13</td><td>复审修复：并发 RLS 等 6 项</td><td class="done">完成</td><td>并发交错测试 5 条；packaged 分支 17 条</td></tr>
+          <tr><td class="mono">D14</td><td>打包加固 + verify-dist</td><td class="done">完成</td><td>缺 chunks.json 时拒绝产包（负例实测）</td></tr>
+          <tr><td class="mono">D12</td><td>文档收口</td><td class="done">完成</td><td>README / AGENTS / ADR 0008 / RFC 0019</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">03</div>
+    <h2>独立复审（Claude Code）</h2>
+    <p class="sec-sub">新上下文、只读、按验收标准逐条判。</p>
+    <p><b>判定：PASS-WITH-NOTE。</b> 三条 major 已全部修复并回归：</p>
+    <ul class="tight">
+      <li><b>RLS 并发漏洞</b>（最严重）：<code>SET ROLE</code> 是连接级状态，共享 PGlite 连接上两个并发请求可以互相串台，导致 A 的查询以 <code>service_role</code> 执行——即 RLS 被绕过。修复：单连接全局 mutex + <code>AsyncLocalStorage</code> 重入，<code>withRole</code> 全程持锁，裸 <code>db.query</code> 也排队。并发交错测试实测：authenticated 段 3 个 checkpoint 全部 <code>authenticated</code>，两 subject 各 3 轮 cross=0 / own=1 恒定，并发 commit 两条均 committed。</li>
+      <li><b>packaged 语料分支零校验</b>：真实安装包没有 <code>sources/</code>，走 registry 分支；原来只 <code>JSON.parse</code>，缺 embedding 会 NULL 静默入库。修复：version/计数/维度/长度/唯一性/content_hash 全校验，负例 5 条在写库前拒绝。</li>
+      <li><b>打包必需资产漏 <code>chunks.json</code></b>：缺它时包能打出来但检索静默 unavailable。修复：pack 阶段校验并在缺失时拒绝产包（负例实测 exit 1、zip mtime 未变）。</li>
+    </ul>
+    <p class="dim" style="font-size:13.5px">
+      复审留下的诚实边界：串行化是单连接全局锁（单用户桌面可接受，多请求并发需 utilityProcess，RFC 0019 §6 已列为退路）；
+      「Windows 上能启动」无法在本环境验证。
+    </p>
+  </section>
+
+  <section>
+    <div class="sec-num">04</div>
+    <h2>Windows 二进制自证（Wine 代理）</h2>
+    <p class="sec-sub">没有 Windows 机器，但有 Windows PE 二进制；Wine 能执行它。这不是 Windows 真机，但比“Linux 打包产物”更近一步。</p>
+    <ul class="tight">
+      <li><b>setup（首启）</b>：<code>setup.shown=true closed=true</code>，主窗加载 <code>nutribuddy://app/index.html</code>，setup 窗口拿不到 key；
+        <code>storage.encryption="os-keychain"</code>、<code>containsPlaintext=false</code>、回读密钥一致。</li>
+      <li><b>relaunch</b>：<code>setupShown=false</code>，直接进主窗，仍报 <code>os-keychain</code>。</li>
+      <li><b>local turn</b>：17 迁移 12.4s（Wine 下慢 4 倍）、707 chunks 导入 2.9s、检索 5 hits、16 帧、proposal 200g/330kcal、<code>mealLogId=1</code>、turns 2 行、零 Supabase 环境变量。</li>
+      <li>Wine 的 GPU 报错（D3D11 不可用）只影响渲染后端，不影响上述断言；真 Windows 有 GPU 不会走这条降级。</li>
+    </ul>
+    <div class="note">
+      <span class="lbl">为什么还留一步人工</span>
+      Wine 不是 Windows：SmartScreen、真实 DPAPI、以及一次真 key 的对话仍需你在真机上确认。这才是“Windows 可启动”的最后证据。
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">05</div>
+    <h2>剩下的一步</h2>
+    <ol class="tight">
+      <li>把 <code>dist-electron/NutriBuddy-1.0.0-win-x64.zip</code> 拷到 Windows，解压，运行 <code>NutriBuddy.exe</code>（未签名，SmartScreen 会拦一次：更多信息 → 仍要运行）。
+        想一次性验证：<code>powershell -ExecutionPolicy Bypass -File desktop/scripts/windows-verify.ps1</code>。</li>
+      <li>首次启动应出现 setup 窗口：选供应商、粘贴 API Key → 窗口打开 → 约 3s 数据库迁移。</li>
+      <li>输入「午饭吃了两个鸡蛋」→ 应出现提案卡 → 确认 → 今日数字变化。</li>
+      <li>数据目录：<code>%APPDATA%\NutriBuddy</code>（db / model-credentials.json / 日志）。</li>
+    </ol>
+    <div class="note warn">
+      <span class="lbl">如果 Windows 上起不来</span>
+      把 <code>%APPDATA%\NutriBuddy</code> 下的日志和报错原文发我；迁移/资产/路径相关的失败在非 smoke 模式会弹中文可读对话框，不会静默。
+    </div>
+  </section>
+
+  <footer>
+    NutriBuddy · 桌面版交付检查点 · 2026-11-07 01:20<br/>
+    设计：<a href="../rfc/0019-desktop-local-first.md">docs/rfc/0019</a> ·
+    决定：<a href="../adr/0008-desktop-local-first-surface.md">docs/adr/0008</a> ·
+    可行性：<a href="./2026-11-06-electron-desktop-feasibility.html">2026-11-06 评估</a>
+  </footer>
+</div>
+</body>
+</html>

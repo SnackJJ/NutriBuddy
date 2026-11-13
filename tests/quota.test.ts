@@ -457,13 +457,15 @@ describe("checkQuota (#99)", () => {
 });
 
 describe("route wiring (#99, #103)", () => {
-  const routeSource = () => fs.readFileSync("app/api/chat/route.ts", "utf-8");
+  const routeSource = () => fs.readFileSync("src/host/routes/chat.ts", "utf-8");
 
   it("checks the quota after the session gate and before any port exists", () => {
     const source = routeSource();
     const sessionGate = source.search(/if\s*\(\s*!session\s*\)/);
     const preflight = source.indexOf("await checkQuota(");
-    const adapterCtor = source.indexOf("new DeepSeekAdapter");
+    // D10a: the adapter is constructed through the host ports now; the ordering
+    // property is unchanged.
+    const adapterCtor = source.indexOf("ports.createModelAdapter()");
     expect(sessionGate).toBeGreaterThan(-1);
     expect(preflight).toBeGreaterThan(-1);
     expect(adapterCtor).toBeGreaterThan(-1);

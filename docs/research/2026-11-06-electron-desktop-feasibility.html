@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Electron 桌面营养 agent — 可行性评估 · NutriBuddy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ivory:#FAF9F5; --paper:#FFFFFF; --slate:#141413; --clay:#D97757; --clay-d:#B85C3E;
+    --oat:#E3DACC; --olive:#788C5D; --g100:#F0EEE6; --g200:#E6E3DA; --g300:#D1CFC5;
+    --g500:#87867F; --g700:#3D3D3A;
+    --serif:"Noto Serif SC", "Noto Serif CJK SC", ui-serif, Georgia, "Songti SC", "Times New Roman", serif;
+    --sans:system-ui, -apple-system, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+    --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--ivory); color:var(--slate);
+    font-family:var(--sans); font-size:16px; line-height:1.62;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1120px; margin:0 auto; padding:48px 32px 80px}
+  @media (max-width:640px){ .wrap{padding:32px 18px 56px} }
+
+  .eyebrow{
+    font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--g500); display:flex; align-items:center; gap:10px; margin-bottom:18px;
+  }
+  .eyebrow::before{content:""; width:24px; height:3px; background:var(--clay); display:block}
+
+  h1{
+    font-family:var(--serif); font-weight:600;
+    font-size:clamp(34px,4.6vw,56px); line-height:1.08; letter-spacing:-.018em;
+    margin:0 0 20px; text-wrap:balance;
+  }
+  h1 em{font-style:italic; color:var(--clay-d)}
+  .deck{font-size:17.5px; color:var(--g700); max-width:62ch; margin:0 0 34px}
+  .deck b{font-weight:600; color:var(--slate)}
+
+  section{padding:44px 0 40px; border-bottom:1.5px solid var(--g300)}
+  section:last-of-type{border-bottom:none}
+  h2{
+    font-family:var(--serif); font-weight:600; font-size:clamp(23px,2.6vw,30px);
+    letter-spacing:-.01em; margin:0 0 6px; line-height:1.2;
+  }
+  .sec-num{font-family:var(--mono); font-size:11px; color:var(--clay-d); letter-spacing:.1em}
+  .sec-sub{color:var(--g500); font-size:14px; margin:0 0 22px}
+  h3{font-size:15px; font-family:var(--mono); letter-spacing:.02em; margin:26px 0 10px; color:var(--g700)}
+  p{margin:0 0 14px}
+  a{color:var(--clay-d); text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:1px}
+  code{font-family:var(--mono); font-size:.86em; background:var(--g100); padding:1px 5px; border-radius:3px}
+
+  .tldr{
+    background:var(--paper); border:1.5px solid var(--g300); border-left:4px solid var(--clay);
+    padding:24px 26px; margin:0 0 8px;
+  }
+  .tldr h4{margin:0 0 12px; font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--g500)}
+  .tldr ul{margin:0; padding-left:18px}
+  .tldr li{margin-bottom:8px}
+  .tldr li:last-child{margin-bottom:0}
+  .verdict{
+    margin-top:18px; padding-top:16px; border-top:1px solid var(--g200);
+    font-family:var(--serif); font-size:19px; line-height:1.45;
+  }
+  .verdict b{color:var(--clay-d)}
+
+  table{width:100%; border-collapse:collapse; font-size:14.5px; background:var(--paper)}
+  th{
+    text-align:left; font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--g500); font-weight:500; padding:10px 12px; border-bottom:1.5px solid var(--g300);
+  }
+  td{padding:12px; border-bottom:1px solid var(--g200); vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  .tbl-wrap{border:1.5px solid var(--g300); overflow-x:auto; margin:16px 0 22px}
+  .yes{color:var(--olive); font-weight:600}
+  .no{color:var(--clay-d); font-weight:600}
+  .dim{color:var(--g500)}
+  .mono{font-family:var(--mono); font-size:12.5px}
+
+  .diagram{background:var(--paper); border:1.5px solid var(--g300); padding:18px 14px 10px; margin:18px 0 8px; overflow-x:auto}
+  .diagram svg{display:block; min-width:760px; width:100%; height:auto}
+  .figcap{font-family:var(--mono); font-size:11px; color:var(--g500); margin:8px 0 26px; text-align:center}
+
+  .grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin:18px 0}
+  @media (max-width:900px){ .grid3{grid-template-columns:1fr} }
+  .shape{background:var(--paper); border:1.5px solid var(--g300); padding:18px 18px 16px; display:flex; flex-direction:column}
+  .shape .tag{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; color:var(--clay-d); text-transform:uppercase; margin-bottom:6px}
+  .shape h4{font-family:var(--serif); font-size:21px; margin:0 0 4px; letter-spacing:-.01em}
+  .shape .cost{font-family:var(--mono); font-size:12px; color:var(--g500); margin-bottom:12px}
+  .shape dl{margin:0; font-size:14px}
+  .shape dt{font-family:var(--mono); font-size:10.5px; color:var(--g500); letter-spacing:.08em; text-transform:uppercase; margin-top:10px}
+  .shape dd{margin:2px 0 0; color:var(--g700)}
+  .shape .bottom{margin-top:auto; padding-top:12px; border-top:1px solid var(--g200); font-size:13.5px; color:var(--g700)}
+
+  .cols{display:grid; grid-template-columns:1fr 1fr; gap:22px; margin:18px 0}
+  @media (max-width:820px){ .cols{grid-template-columns:1fr} }
+  .panel{background:var(--paper); border:1.5px solid var(--g300); padding:18px 20px}
+  .panel h4{margin:0 0 10px; font-family:var(--mono); font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--g500)}
+  .panel ul{margin:0; padding-left:18px}
+  .panel ul.plain{list-style:none; padding-left:2px}
+  .panel li{margin-bottom:7px; font-size:14.5px}
+
+  .rule{
+    background:var(--paper); border:1.5px solid var(--clay); padding:22px 24px;
+    font-family:var(--serif); font-size:20px; line-height:1.5; margin:18px 0 14px;
+  }
+  .rule b{color:var(--clay-d)}
+  .note{
+    border-left:3px solid var(--oat); padding:2px 0 2px 14px; color:var(--g700);
+    font-size:14.5px; margin:14px 0;
+  }
+  .note.warn{border-left-color:var(--clay)}
+  .note .lbl{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--g500); display:block; margin-bottom:2px}
+
+  ol.steps{padding-left:20px; margin:14px 0}
+  ol.steps li{margin-bottom:10px}
+  .passfail{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0}
+  @media (max-width:700px){ .passfail{grid-template-columns:1fr} }
+  .pf{background:var(--paper); border:1.5px solid var(--g300); padding:14px 16px; font-size:14px}
+  .pf .k{font-family:var(--mono); font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; display:block; margin-bottom:6px}
+  .pf.pass .k{color:var(--olive)}
+  .pf.fail .k{color:var(--clay-d)}
+
+  /* option cards */
+  .opts{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:20px 0 8px}
+  @media (max-width:820px){ .opts{grid-template-columns:1fr} }
+  .opt{
+    background:var(--paper); border:1.5px solid var(--g300); padding:18px 18px 34px;
+    cursor:pointer; transition:border-color .12s, box-shadow .12s, transform .12s; position:relative;
+  }
+  .opt:hover{border-color:var(--g500)}
+  .opt.picked{border-color:var(--clay); box-shadow:0 0 0 2px rgba(217,119,87,.18); transform:translateY(-1px)}
+  .opt .oid{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; color:var(--g500)}
+  .opt.picked .oid{color:var(--clay-d)}
+  .opt h4{font-family:var(--serif); font-size:20px; margin:4px 0 6px; letter-spacing:-.01em}
+  .opt p{font-size:14px; color:var(--g700); margin:0 0 10px}
+  .opt ul{margin:0; padding-left:17px; font-size:13.5px; color:var(--g700)}
+  .opt li{margin-bottom:4px}
+  .opt .pickmark{
+    position:absolute; bottom:11px; right:14px; font-family:var(--mono); font-size:10px;
+    color:var(--olive); opacity:0; letter-spacing:.08em;
+  }
+  .opt.picked .pickmark{opacity:1}
+  .opt.recommended::after{
+    content:"推荐"; position:absolute; top:-1.5px; right:34px; background:var(--clay); color:#fff;
+    font-family:var(--mono); font-size:9.5px; letter-spacing:.1em; padding:2px 7px 3px;
+  }
+
+  .exportbar{
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    margin-top:22px; padding:16px 18px; background:var(--paper); border:1.5px solid var(--g300);
+  }
+  .exportbar .sum{font-size:13.5px; color:var(--g700); flex:1; min-width:220px}
+  .exportbar .sum b{color:var(--slate)}
+  button.primary{
+    font-family:var(--sans); font-size:14px; font-weight:600; color:#fff; background:var(--clay);
+    border:1.5px solid var(--clay); padding:9px 18px; cursor:pointer; border-radius:2px;
+    transition:background .12s;
+  }
+  button.primary:hover{background:var(--clay-d); border-color:var(--clay-d)}
+  button.primary.copied{background:var(--olive); border-color:var(--olive)}
+
+  .src{font-size:13.5px; color:var(--g700)}
+  .src ul{padding-left:18px; margin:8px 0 0}
+  .src li{margin-bottom:6px}
+  footer{margin-top:44px; padding-top:18px; border-top:1.5px solid var(--g300); font-family:var(--mono); font-size:11px; color:var(--g500); line-height:1.8}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">决策简报 · 2026-11-06 · NutriBuddy</div>
+    <h1>Electron 桌面营养 agent：<em>可行</em>，但先别做全量</h1>
+    <p class="deck">
+      结论先放这：<b>技术上完全可行，而且 Electron 恰好是这套 TypeScript harness 最顺的容器</b>——
+      Node 就在主进程里，harness 可以原样跑，连 embedding 都不用再借 Supabase Edge Function。
+      真正的成本不在 Electron，在 1469 行迁移里的 SQL 逻辑和整套信任模型。
+      而更值钱的问题是：<b>桌面到底买到什么手机和 PWA 买不到的？</b>
+    </p>
+  </header>
+
+  <div class="tldr">
+    <h4>TL;DR</h4>
+    <ul>
+      <li><b>三种形态，成本差一个数量级。</b>薄壳 2–4 人日；原生 UI + 云 API 8–15 人日（且买不到东西）；本地优先 20–35 人日（前置是 <code>nutri-core</code> 抽取 5–10 人日）。</li>
+      <li><b>桌面真正独占的只有两样：托盘常驻可见性、全局热键。</b>「大屏复盘」是响应式问题，「离线」违背现有安全前提，「本地定时提醒」做不到——但你的提醒本来就该由服务端 tick 发，所以这条也不构成理由。</li>
+      <li><b>最大的未知不是打包，是检索与引用那一半从未在 Next.js 之外跑过。</b>CLI 只证明了 catalog / ledger 那一半；缺证据时 citation gate 是 fail-closed。</li>
+      <li><b>两天、零行 Electron 的 spike 就能把这个问题问清楚</b>，而且它同时是 ADR 0007 第 1 步的验收条件——不做 Electron 也值得做。</li>
+    </ul>
+    <div class="verdict">
+      建议：<b>先跑两天 spike</b>；如果只是想要「桌面上随时在手的入口」，做薄壳（要同步改 AGENTS.md 与 ADR 0002，不是零改动），不要自绘 UI（形态 B 没有存在理由）；
+      本地优先只在一个前提下成立——<b>你接受这个 agent 只活在这台机器上</b>。
+    </div>
+  </div>
+
+  <section>
+    <div class="sec-num">00</div>
+    <h2>先纠正四个事实，它们会改变结论</h2>
+    <p class="sec-sub">这些是这次评估里真正被核出来的东西，不是文档里的说法。</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th style="width:20%">原以为</th><th style="width:40%">实际是</th><th>对结论的影响</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>catalog 快照 92 KB，塞不进客户端</td>
+            <td>92 KB 是 <code>src/catalog/</code> 的 <b>TS 源码</b>；运行时要么是 <code>catalog.ts</code> 里硬编码的 <code>SEED_FOODS</code>，要么是 <code>CATALOG_SNAPSHOT_PATH</code> 指向的外部文件。仓库里目前<b>没有大的 catalog 产物</b>。</td>
+            <td>ADR 0002「harness 必须在服务端」的第 3 条理由（catalog 体积）<b>目前没有事实支撑</b>，不构成迁移障碍。</td>
+          </tr>
+          <tr>
+            <td>Supabase 耦合只在 <code>src/lib/*</code> 和两个 harness 文件</td>
+            <td>直接 import <code>@supabase/supabase-js</code> 的有 <b>27 个源码文件</b>（17 个 <code>src</code> + 2 个 <code>app</code> + 8 个 <code>scripts</code>，另 8 个测试），还包括 <code>src/evidence/retrieval.ts</code>、<code>registry.ts</code>、<code>ingest.ts</code>，以及 <code>src/eval/report.ts</code>、<code>traceMetrics.ts</code>。</td>
+            <td>本地化的重写面比「换几个 store」大；检索层是漏报的重点。</td>
+          </tr>
+          <tr>
+            <td>CLI 已经证明 harness 能跑在 Next.js 之外</td>
+            <td><code>cli.ts</code> 的装配里<b>没有</b> <code>evidenceSet</code> / <code>citationRegistry</code> / <code>trace</code> / profile / retriever / dailyUsage / drugInteractions。缺证据时引用校验是 fail-closed 的。</td>
+            <td>只对 catalog + ledger 那一半成立。<b>证据检索 + 引用校验从未在 Next.js 外跑过——这是最大未知。</b></td>
+          </tr>
+          <tr>
+            <td>ADR 0007 的迁移已经进行到一半</td>
+            <td><code>nutri-core</code>、<code>/api/cron/tick</code>、Telegram、Web Push、<code>client_kind</code> 遥测：仓库里<b>全部零命中</b>。Vercel 部署与真机 PWA 验证仍挂在人工待办。</td>
+            <td>托盘唯一服务的「主动提醒」价值主张，<b>连最便宜的版本都还没验证</b>。为一条没通电的需求建第二套发布管线，顺序错了。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note">
+      <span class="lbl">真正难搬的东西</span>
+      不是 Electron 打包，是 SQL：<code>0008</code>（6 个 <code>security definer</code> 函数 = query_catalog 的数据端口）、<code>0009</code>（2 个 plpgsql 原子 commit/void）、<code>0018</code>（<code>ts_rank</code> 与 pgvector 距离两种排序；融合在 TS 里，SQL 不做融合）、<code>0011</code>（trace），加上 <code>0005/0007/0014/0016</code> 的 RLS。
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">01</div>
+    <h2>三种形态，cost 差一个数量级</h2>
+    <p class="sec-sub">同一个 Electron，三种完全不同的产品假设。</p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 1060 300" role="img" aria-label="三种形态的架构对比">
+        <defs>
+          <marker id="arw" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+            <path d="M0,0 L7,3.5 L0,7 z" fill="#87867F"/>
+          </marker>
+          <marker id="arwc" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+            <path d="M0,0 L7,3.5 L0,7 z" fill="#D97757"/>
+          </marker>
+        </defs>
+        <g font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#87867F">
+          <text x="20" y="20">A · 薄壳</text>
+          <text x="373" y="20">B · 原生 UI + 云 API</text>
+          <text x="726" y="20">C · 本地优先</text>
+        </g>
+        <!-- A -->
+        <g>
+          <rect x="20" y="34" width="300" height="44" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+          <text x="34" y="61" font-family="system-ui, sans-serif" font-size="13" fill="#141413">Electron 窗口 → 远程 URL</text>
+          <line x1="170" y1="78" x2="170" y2="104" stroke="#87867F" stroke-width="1.5" marker-end="url(#arw)"/>
+          <rect x="20" y="106" width="300" height="44" fill="#F0EEE6" stroke="#D1CFC5" stroke-width="1.5"/>
+          <text x="34" y="126" font-family="system-ui, sans-serif" font-size="13" fill="#141413">已部署站点（Next.js）</text>
+          <text x="34" y="142" font-family="ui-monospace, monospace" font-size="10.5" fill="#87867F">Vercel · 一行不改</text>
+          <line x1="170" y1="150" x2="170" y2="176" stroke="#87867F" stroke-width="1.5" marker-end="url(#arw)"/>
+          <rect x="20" y="178" width="300" height="44" fill="#F0EEE6" stroke="#D1CFC5" stroke-width="1.5"/>
+          <text x="34" y="198" font-family="system-ui, sans-serif" font-size="13" fill="#141413">harness 在云上 · Supabase 在云上</text>
+          <text x="34" y="214" font-family="ui-monospace, monospace" font-size="10.5" fill="#87867F">外壳 200–300 行</text>
+          <text x="34" y="252" font-family="system-ui, sans-serif" font-size="12" fill="#788C5D">只买到：托盘 + 全局热键 + 自启</text>
+        </g>
+        <!-- B -->
+        <g>
+          <rect x="373" y="34" width="300" height="44" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+          <text x="387" y="61" font-family="system-ui, sans-serif" font-size="13" fill="#141413">Electron 自绘 UI（React 搬运）</text>
+          <line x1="523" y1="78" x2="523" y2="104" stroke="#87867F" stroke-width="1.5" marker-end="url(#arw)"/>
+          <rect x="373" y="106" width="300" height="44" fill="#F0EEE6" stroke="#D1CFC5" stroke-width="1.5"/>
+          <text x="387" y="126" font-family="system-ui, sans-serif" font-size="13" fill="#141413">fetch("/api/chat") + Bearer token</text>
+          <text x="387" y="142" font-family="ui-monospace, monospace" font-size="10.5" fill="#87867F">safeStorage / OS keychain</text>
+          <line x1="523" y1="150" x2="523" y2="176" stroke="#87867F" stroke-width="1.5" marker-end="url(#arw)"/>
+          <rect x="373" y="178" width="300" height="44" fill="#F0EEE6" stroke="#D1CFC5" stroke-width="1.5"/>
+          <text x="387" y="198" font-family="system-ui, sans-serif" font-size="13" fill="#141413">harness 在 Vercel · 与 A 完全相同</text>
+          <text x="387" y="214" font-family="ui-monospace, monospace" font-size="10.5" fill="#87867F">合计 8–15 人日</text>
+          <text x="387" y="252" font-family="system-ui, sans-serif" font-size="12" fill="#B85C3E">相对 A 只多「自己画 UI」</text>
+        </g>
+        <!-- C -->
+        <g>
+          <rect x="726" y="34" width="300" height="44" fill="#FFFFFF" stroke="#D1CFC5" stroke-width="1.5"/>
+          <text x="740" y="61" font-family="system-ui, sans-serif" font-size="13" fill="#141413">Electron 窗口（renderer）</text>
+          <line x1="876" y1="78" x2="876" y2="104" stroke="#D97757" stroke-width="1.5" marker-end="url(#arwc)"/>
+          <rect x="726" y="106" width="300" height="44" fill="#FFFFFF" stroke="#D97757" stroke-width="1.5"/>
+          <text x="740" y="126" font-family="system-ui, sans-serif" font-size="13" fill="#141413">main 进程：harness + 四道 gate</text>
+          <text x="740" y="142" font-family="ui-monospace, monospace" font-size="10.5" fill="#B85C3E">contextBridge · 模型 key 在 keychain</text>
+          <line x1="876" y1="150" x2="876" y2="176" stroke="#D97757" stroke-width="1.5" marker-end="url(#arwc)"/>
+          <rect x="726" y="178" width="300" height="44" fill="#FFFFFF" stroke="#D97757" stroke-width="1.5"/>
+          <text x="740" y="198" font-family="system-ui, sans-serif" font-size="13" fill="#141413">本地库（PGlite / SQLite）+ 本地 embedding</text>
+          <text x="740" y="214" font-family="ui-monospace, monospace" font-size="10.5" fill="#B85C3E">额度 = 自律 · RLS = 消失</text>
+          <text x="740" y="252" font-family="system-ui, sans-serif" font-size="12" fill="#B85C3E">20–35 人日；手机场景没了</text>
+        </g>
+        <line x1="20" y1="278" x2="1040" y2="278" stroke="#E6E3DA" stroke-width="1"/>
+      </svg>
+    </div>
+    <div class="figcap">灰 = 不变的东西；红框 = 被搬动/被替换的那一层</div>
+
+    <div class="grid3">
+      <div class="shape">
+        <div class="tag">A</div>
+        <h4>薄壳</h4>
+        <div class="cost">2–4 人日（自用）</div>
+        <dl>
+          <dt>复用</dt><dd>全部。Next.js、harness、迁移、81 个测试文件，一行不改。</dd>
+          <dt>需要处理</dt><dd>magic link 回跳（自定义协议或 localhost 回调）、session 持久化（Chromium partition）；前置是站点已上线——目前部署仍挂人工待办。</dd>
+          <dt>打翻什么</dt><dd><b>要改 AGENTS.md 的 Out of scope（native app）与 ADR 0002 决定 1（「不做 Capacitor 包壳」）</b>——薄壳正属包壳那一族。ADR 0007 自己就要求这类改动同步 AGENTS.md。不是零成本。</dd>
+        </dl>
+        <div class="bottom">对外分发再 +2–4 人日（签名 / 公证 / 更新通道）。自用则全部跳过。</div>
+      </div>
+
+      <div class="shape">
+        <div class="tag">B</div>
+        <h4>原生 UI + 云 API</h4>
+        <div class="cost">8–15 人日</div>
+        <dl>
+          <dt>复用</dt><dd><code>src/*</code>、<code>app/api/*</code>、<code>app/chat/page.tsx</code> 大部分（只走 fetch + authHeader）。</dd>
+          <dt>重写</dt><dd>UI 外壳、token 存取（<code>safeStorage</code>）。</dd>
+          <dt>打翻什么</dt><dd>没有。但也没有新能力。</dd>
+        </dl>
+        <div class="bottom">ADR 0002 给 Telegram 记的那笔账是「无浏览器 session、RLS 依赖 JWT」——Electron 里是 Chromium，这个问题根本不存在。所以 B 是 A 的加价版。</div>
+      </div>
+
+      <div class="shape">
+        <div class="tag">C</div>
+        <h4>本地优先</h4>
+        <div class="cost">20–35 人日（前置 5–10）</div>
+        <dl>
+          <dt>复用</dt><dd>harness（除 3 个 trace 文件）、四道 gate、catalog、evidence 的 corpus/chunking/pinnedSet/retrievalContext、81 个测试。三个现成替身顶掉 SQL：<code>createInMemoryQueryRunner</code>→0008、<code>createFileStores</code>→0009、<code>createInMemoryRetriever</code>→0018。</dd>
+          <dt>重写</dt><dd>5 个 Supabase store、身份层（固定 subject）、ingest 出口、<code>src/eval</code> 的 report 与 traceMetrics。</dd>
+          <dt>打翻什么</dt><dd>RLS 整体消失；quota 从强制变自律；重放路由；<b>检索质量</b>——in-memory retriever 自注「deliberately naive, not BM25」。</dd>
+        </dl>
+        <div class="bottom">不先抽 <code>nutri-core</code> 就是 50+ 人日。而 ADR 0002 的核心场景恰恰是「吃完饭掏手机记一笔」——这是 C 最硬的产品反对意见。</div>
+      </div>
+    </div>
+
+    <h3>Tauri 呢？</h3>
+    <p>
+      harness 是 TypeScript，Tauri 要跑它就得带一个 Node sidecar（40–80 MB，单独签名，多一层 stdio/localhost IPC）——
+      体积优势被抵消掉，还多了一个进程边界。Electron 里 Node 就在进程内，<code>transformers.js</code> 的 <code>onnxruntime-node</code>
+      和 <code>better-sqlite3</code> 走 <code>electron-rebuild</code> 即可。<b>要 C 也选 Electron</b>；Tauri 只在你愿意把 harness 重写成 Rust 时才赢，
+      而那恰好是在丢掉这个仓库唯一的资产。
+    </p>
+
+    <div class="note">
+      <span class="lbl">一个真实的净收益，但理由和 ADR 0006 不同</span>
+      ADR 0006 选 Supabase Edge Function 的理由是<b>零新增信任边界</b>（Supabase 本来就托管全部数据），<b>不是算力或体积</b>。
+      在 Electron 里 <code>createGteSmallEmbedder</code> 本来就能跑，省下的也不只是「一个运行时」：
+      查询文本不再离开本机（对单机自用反而是更强的隐私说法），并且 ADR 0006 自己记的那笔代价——「同一个模型跑在两个运行时」的漂移风险——直接消失。
+      语料只有 703 chunk ≈ 525k 字符，703×384×4B 的向量约 1.1 MB，数据层面毫无压力。
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">02</div>
+    <h2>桌面到底买到什么？</h2>
+    <p class="sec-sub">2026 年桌面 PWA 已经能做的，和真拿不到的。</p>
+
+    <div class="cols">
+      <div class="panel">
+        <h4>已安装 PWA 窗口已经能做</h4>
+        <ul>
+          <li>独立窗口（standalone / window-controls-overlay）</li>
+          <li>Web Push 通知（Chromium；macOS Safari 16.1+、iOS 主屏 16.4+）</li>
+          <li>File Handling API：双击 <code>.csv</code> 直接唤起 app（Chromium）</li>
+          <li>File System Access：持久化目录句柄</li>
+          <li><code>protocol_handlers</code>：<code>nutribuddy://</code></li>
+          <li>随系统登录启动（Chromium 安装版 PWA）</li>
+          <li>Badging API</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h4>真拿不到的四样</h4>
+        <ul class="plain">
+          <li><b>①</b> 系统托盘 / 菜单栏图标</li>
+          <li><b>②</b> 全局热键</li>
+          <li><b>③</b> 独立于浏览器进程的常驻后台（Service Worker 只在浏览器活着时被 push 唤醒；Notification Triggers 从未发布 → 无服务端的本地定时提醒做不到）</li>
+          <li><b>④</b> 跨浏览器的文件 / 协议处理（Safari、Firefox 都没有）</li>
+        </ul>
+        <p style="font-size:13.5px; color:var(--g500); margin:12px 0 0">
+          但 ③ 对你不构成理由：提醒本来就该由服务端 <code>pg_cron</code> → tick 发（ADR 0007 决定 6）。
+        </p>
+      </div>
+    </div>
+
+    <p style="margin-top:18px">
+      算下来，<b>桌面剩下的真理由只有两条：托盘的常驻可见性，和全局热键的零摩擦记录</b>。
+      其余候选——大屏周复盘（这是响应式页面能解决的）、离线（要求把 catalog、密钥、四道 gate 全搬进客户端，正好是 ADR 0002 拒绝的那件事）、
+      本地文件摄入（一年一次体检报告，拖拽上传就够）——都撑不起一个独立 shell。
+    </p>
+  </section>
+
+  <section>
+    <div class="sec-num">03</div>
+    <h2>判定规则</h2>
+
+    <div class="rule">
+      只有当「<b>浏览器没在运行时，必须在本机 OS 层发生某件事</b>」时，Electron 才成立。
+      如果每一件事都能在一个已安装的 PWA 窗口里、由服务端 push 触发完成，那你需要的是 <b>PWA + 一个快捷方式</b>，
+      而不是一个新项目。
+    </div>
+
+    <h3>答应做桌面之前，先让两条触发条件同时成立</h3>
+    <ol class="steps">
+      <li><b>桌面发起的记录占比 ≥ 30%</b>。现在 <code>turns</code> 表已有聚合（配额在用），加一个 <code>client_kind</code> 维度，一周出数。</li>
+      <li><b>提醒的行动率持续偏低，且失败归因是「渠道不在视线内」</b>。ADR 0007 已经要求 tick 路由幂等并记录每条已发提醒，顺手记 <code>delivered / opened / acted_within_30min</code>。
+        如果 Telegram 提醒的 action rate 已经可接受 → 托盘的边际价值 ≈ 0；如果低但原因是打扰预算或文案 → 换 shell 也救不了。</li>
+    </ol>
+    <div class="note warn">
+      <span class="lbl">关键</span>
+      这两条数据都不存在时，任何关于托盘的讨论都是口味之争。而它们都不需要 Electron 就能采到。
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">04</div>
+    <h2>两天 spike：零行 Electron，把最大的未知问清楚</h2>
+    <p class="sec-sub">如果只做一件事，做这个。</p>
+
+    <ol class="steps">
+      <li>给 <code>src/cli.ts</code> 加一个 <code>--local-evidence</code> 开关：接 <code>createInMemoryRetriever</code> + <code>createGteSmallEmbedder</code>，语料读预构建的 chunks + vectors JSON，再接一个文件版 <code>TraceStore</code>。</li>
+      <li>在<b>零 Supabase 环境变量</b>下跑 <code>npm run eval:report -- --compare &lt;reports/ 里的 live 基线&gt;</code>。</li>
+      <li>看是否落在阈值内。不写一行 Electron 代码。</li>
+    </ol>
+
+    <div class="passfail">
+      <div class="pf pass">
+        <span class="k">通过</span>
+        四道 gate 与检索在本地成立 → C 的风险降为工程量问题，可以开始估 <code>nutri-core</code> 抽取。
+      </div>
+      <div class="pf fail">
+        <span class="k">不通过</span>
+        最可能的凶手是词法召回顶不住 <code>ts_rank</code>（in-memory retriever 自注不是 BM25）。你在动工前就量到了真实代价，而不是在 20 人日之后。
+      </div>
+    </div>
+
+    <div class="note">
+      <span class="lbl">附带价值</span>
+      这个 spike 即使你永远不做 Electron 也有用——它<b>就是 ADR 0007 迁移顺序第 1 步的验收条件</b>（抽 <code>nutri-core</code> 后行为不变、<code>eval:report --compare</code> 持平）。
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">05</div>
+    <h2>五个失败模式，以及各自的 go / no-go</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:26%">失败模式</th><th>症状</th><th style="width:26%">判据</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>检索质量回退</td>
+            <td><code>ts_rank</code> + pgvector 换成 FTS5 / 纯 cosine 后，召回下降，citation gate 开始大面积 fail-closed。</td>
+            <td><span class="yes">Go</span> spike 的 compare 在阈值内。</td>
+          </tr>
+          <tr>
+            <td>原子性丢失</td>
+            <td>0009 的单事务 commit/void 变成 TS 的 read-modify-write。单进程 + 单设备下可接受（<code>cliStores</code> 已这么做）。</td>
+            <td><span class="no">No-go</span> 你还想要多设备同步。</td>
+          </tr>
+          <tr>
+            <td>信任模型塌缩</td>
+            <td>模型 key 落盘。<code>safeStorage</code> 背后是 OS keychain，但本机 admin 读得到。</td>
+            <td><span class="yes">Go</span> 确认单用户自用。<span class="no">No-go</span> 保留任何多用户意图。</td>
+          </tr>
+          <tr>
+            <td>打包与原生模块</td>
+            <td><code>better-sqlite3</code> + <code>onnxruntime-node</code> × mac arm64/x64 × Windows，加 30 MB 权重。</td>
+            <td><span class="yes">Go</span> 自用 → 跳过签名，门槛消失。<span class="no">No-go</span> 要分发且不愿付年费。</td>
+          </tr>
+          <tr>
+            <td>三 surface 的 store 分裂</td>
+            <td>PWA（ADR 0002）+ Telegram（ADR 0007）+ 桌面本地库，桌面持久层与前两者不同。「一份 harness 服务 N 个 surface」不是在 harness 破的，是在 store 层破的。</td>
+            <td><span class="no">No-go</span> 没有跑在两套 store 实现上的同一份 conformance 测试。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="dim" style="font-size:13.5px">
+      年度经常性成本只有在你决定分发时才出现：Apple 公证 $99/年、Windows 代码签名证书、<code>electron-updater</code> 私有 feed、以及跟进 Chromium CVE。
+      为一个用户付这些，是把「可行」变成「不划算」的那一步。
+    </p>
+  </section>
+
+  <section id="pick">
+    <div class="sec-num">06</div>
+    <h2>选一个</h2>
+    <p class="sec-sub">点一张卡，然后复制成一段可以直接发给我的指令。</p>
+
+    <div class="opts" id="opts">
+      <div role="button" tabindex="0" class="opt recommended" data-id="spike" type="button">
+        <span class="pickmark">✓ 已选</span>
+        <span class="oid">01</span>
+        <h4>先跑两天 spike</h4>
+        <p>零行 Electron，给 <code>cli.ts</code> 加 <code>--local-evidence</code>，用真实语料 + 本地 embedding 跑 <code>eval:report --compare</code>。</p>
+        <ul><li>成本：2 天</li><li>买到：C 的真实代价，或直接否掉 C</li><li>风险：几乎没有</li></ul>
+      </div>
+
+      <div role="button" tabindex="0" class="opt" data-id="shell" type="button">
+        <span class="pickmark">✓ 已选</span>
+        <span class="oid">02</span>
+        <h4>做薄壳（形态 A）</h4>
+        <p>BrowserWindow → 已部署站点 + 托盘 / 全局热键 / 自启。所有逻辑留在云上。</p>
+        <ul><li>成本：2–4 人日（自用）</li><li>前提：站点已上线</li><li>代价：要改 AGENTS.md 与 ADR 0002</li></ul>
+      </div>
+
+      <div role="button" tabindex="0" class="opt" data-id="local" type="button">
+        <span class="pickmark">✓ 已选</span>
+        <span class="oid">03</span>
+        <h4>本地优先桌面（形态 C）</h4>
+        <p>先抽 <code>nutri-core</code>，再把 harness 搬进 main 进程、Supabase store 换成本地库。</p>
+        <ul><li>成本：20–35 人日</li><li>前提：接受「只活在这台机器上」</li><li>代价：手机场景、RLS、配额强制全部让位</li></ul>
+      </div>
+
+      <div role="button" tabindex="0" class="opt" data-id="defer" type="button">
+        <span class="pickmark">✓ 已选</span>
+        <span class="oid">04</span>
+        <h4>先不做桌面</h4>
+        <p>把 ADR 0007 第 1–4 步做完：<code>nutri-core</code> 抽取、tick 路由、Telegram、PWA 改版 + Web Push。</p>
+        <ul><li>成本：已有计划，不新增</li><li>买到：真实的入口与提醒数据</li><li>结果：两周后再判断托盘是否值得</li></ul>
+      </div>
+    </div>
+
+    <div class="exportbar">
+      <div class="sum" id="sum">未选择。点一张卡。</div>
+      <button class="primary" id="copyBtn" type="button">Copy as markdown</button>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-num">07</div>
+    <h2>证据</h2>
+    <div class="src">
+      <ul>
+        <li><a href="../adr/0002-delivery-surface-cloud-hosted-pwa.md">docs/adr/0002-delivery-surface-cloud-hosted-pwa.md</a> — 交付形态 = 云端 PWA，harness 在服务端（Accepted）</li>
+        <li><a href="../adr/0007-personal-assistant-runtime.md">docs/adr/0007-personal-assistant-runtime.md</a> — 单用户长程助手、<code>nutri-core</code> 抽取顺序（Proposed）</li>
+        <li><a href="../adr/0006-embedding-self-hosted-in-supabase.md">docs/adr/0006-embedding-self-hosted-in-supabase.md</a> — 查询侧 embedding 放 Edge Function 的理由</li>
+        <li><code>src/harness/turn.ts</code> — 唯一 seam，<code>TurnPorts</code> 全部可选注入</li>
+        <li><code>src/cli.ts</code> — 已能在 Next.js 外驱动 turn，但装配缺 evidence / citation / trace</li>
+        <li><code>supabase/migrations/0008/0009/0018</code> — 本地化真正要重写的 SQL 逻辑</li>
+        <li><code>src/evidence/embedding.ts</code> — <code>createGteSmallEmbedder</code> 已存在，Electron 里可直接跑</li>
+        <li><code>src/evidence/retrieval.ts:142-146</code> — in-memory retriever 自注「deliberately naive, not BM25」</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    NutriBuddy · 决策简报 · 2026-11-06<br/>
+    两份独立设计评估（架构可行性 / 产品价值）交叉核对后的综合；事实项已对仓库复核。
+  </footer>
+</div>
+
+<script>
+(function(){
+  var picks = {
+    spike: {
+      title: "01 · 先跑两天 spike（零行 Electron）",
+      next: [
+        "给 src/cli.ts 加 --local-evidence：接 createInMemoryRetriever + createGteSmallEmbedder，语料读预构建 chunks+vectors JSON，再接文件版 TraceStore。",
+        "零 Supabase 环境变量下跑 npm run eval:report -- --compare <live 基线>，记录是否在阈值内。",
+        "把结论写成 docs/research/ 里的一页，并决定 C 形态 go / no-go。不要写 Electron 代码。"
+      ]
+    },
+    shell: {
+      title: "02 · 薄壳 Electron（形态 A）",
+      next: [
+        "确认站点已部署并可用；若未部署，先完成 S5 的部署前置。",
+        "新增 electron/ 目录：BrowserWindow → 站点 URL，tray + globalShortcut + app.setLoginItemSettings + Notification，contextIsolation 开、nodeIntegration 关。",
+        "处理 Supabase magic link 回跳（自定义协议或 localhost 回调）与 session 持久化。",
+        "同步修改 AGENTS.md 的 Out of scope 与 ADR 0002 决定 1（薄壳属于「包壳」那一族），并记录 Electron 只是已部署 PWA 的壳、不改信任边界。"
+      ]
+    },
+    local: {
+      title: "03 · 本地优先桌面（形态 C）",
+      next: [
+        "先做 ADR 0007 第 1 步：抽 nutri-core，npm test 与 eval:report --compare 持平。",
+        "再写 spike：本地 harness + 本地库 + 本地 embedding，确认检索质量不回退。",
+        "最后才做 Electron：main 进程跑 harness，renderer 只做 UI，模型 key 进 OS keychain。",
+        "同步写一份 store conformance 测试，保证云 / 本地两套实现同一语义。"
+      ]
+    },
+    defer: {
+      title: "04 · 先不做桌面，做 ADR 0007 第 1–4 步",
+      next: [
+        "抽 nutri-core（迁移第 1 步）并让 eval:report --compare 持平。",
+        "加 /api/cron/tick（幂等、受密钥保护）+ Supabase pg_cron，先只做一条晚饭前提醒。",
+        "接 Telegram，做 chatId → userId 绑定。",
+        "PWA 改版 + Web Push，并加 client_kind 与提醒行动率遥测；两周后用数据重判桌面。"
+      ]
+    }
+  };
+  var picked = "spike";
+  var cards = Array.prototype.slice.call(document.querySelectorAll(".opt"));
+  var sum = document.getElementById("sum");
+  var btn = document.getElementById("copyBtn");
+
+  function render(){
+    cards.forEach(function(c){
+      var on = c.getAttribute("data-id") === picked;
+      c.classList.toggle("picked", on);
+      c.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    var p = picks[picked];
+    sum.innerHTML = "已选：<b>" + p.title + "</b> — " + p.next.length + " 步跟进";
+  }
+
+  cards.forEach(function(c){
+    function choose(){
+      picked = c.getAttribute("data-id");
+      render();
+    }
+    c.addEventListener("click", choose);
+    c.addEventListener("keydown", function(e){
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); }
+    });
+  });
+
+  function buildExport(){
+    var p = picks[picked];
+    var lines = ["## 我的选择：" + p.title, "", "请按这个方向继续：", ""];
+    p.next.forEach(function(s, i){ lines.push((i+1) + ". " + s); });
+    lines.push("", "（来自 NutriBuddy 桌面端可行性评估页）");
+    return lines.join("\n");
+  }
+
+  btn.addEventListener("click", function(){
+    var md = buildExport();
+    function done(){
+      btn.textContent = "✓ Copied";
+      btn.classList.add("copied");
+      setTimeout(function(){
+        btn.textContent = "Copy as markdown";
+        btn.classList.remove("copied");
+      }, 2000);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(md).then(done, fallback);
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = md; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch(e) {}
+      document.body.removeChild(ta);
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

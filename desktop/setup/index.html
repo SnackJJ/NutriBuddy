@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NutriBuddy — 首次运行</title>
+    <link rel="stylesheet" href="./setup.css" />
+  </head>
+  <body>
+    <main>
+      <p class="kicker">NutriBuddy Desktop · 首次运行</p>
+      <h1>连接模型</h1>
+      <p class="lede">
+        桌面版只把模型请求发到网络，harness、数据与检索都在本机。密钥保存在主进程，
+        页面和 API 永远不会读到它。
+      </p>
+
+      <form id="setup-form" autocomplete="off">
+        <label class="field">
+          <span class="label">模型供应商</span>
+          <select id="provider" name="provider">
+            <option value="deepseek">DeepSeek（直连）</option>
+            <option value="commandcode">Command Code（网关）</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="label">API Key</span>
+          <input
+            id="api-key"
+            name="apiKey"
+            type="password"
+            spellcheck="false"
+            autocomplete="off"
+            placeholder="sk-…"
+            required
+          />
+        </label>
+
+        <button id="save" type="submit">保存并进入 NutriBuddy</button>
+      </form>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <p id="storage-note" class="note"></p>
+      <noscript>此窗口需要 JavaScript。</noscript>
+    </main>
+    <script src="./setup.js"></script>
+  </body>
+</html>
