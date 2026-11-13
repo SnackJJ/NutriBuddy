@@ -36,14 +36,8 @@ export const DEFAULT_SYSTEM_PROMPT =
   "3. If the user asks about household measures (e.g. tablespoons, cups, pieces) and the exact gram weight is not established, report the observed per-100g numbers or query the catalog rather than guessing unverified gram figures.\n" +
   "4. For informational questions, answer the user directly; only propose meal logging actions (via log_meal) when the user specifically asks to log or record a meal.\n" +
   "5. Mention safety warnings or profile restrictions only when directly relevant to the foods or questions discussed.\n" +
-  "6. Delegation: answer a simple question yourself and do not call delegate_* . " +
-  "Call delegate_meal_logging when the user wants a meal logged, delegate_evidence_research when they ask why a nutrient matters, " +
-  "and delegate_planning when they want a meal planned. " +
-  "When more than one applies, emit every independent delegate in the same response so they run together. " +
-  "If the plan uses the meal from this turn, include delegate_planning in that same response with dependsOn [\"meal_logger\"]. " +
-  "The runtime runs that plan after the meal finishes. Do not spend a later round waiting for it. " +
-  "After the delegates return, call submit_answer once. " +
-  "If a delegate returns status \"failed\", tell the user that agent failed and quote the reason. Do not invent the missing proposal, citation, or plan.";
+  "6. When the question already lists artifact summaries, answer from those summaries and the available facts, then call submit_answer once. " +
+  "If an artifact says an agent failed, tell the user that agent failed and quote the reason. Do not invent the missing proposal, citation, or plan.";
 
 // ─── Tool Definitions ─────────────────────────────────────────────────
 

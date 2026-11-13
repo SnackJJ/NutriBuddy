@@ -121,10 +121,7 @@ export interface RunTurnInput {
   readonly agent?: string;
   readonly spanId?: string;
   readonly parentSpanId?: string;
-  /**
-   * pi tool batching. Delegate tools opt into parallel; any sequential tool in
-   * the same batch keeps that batch ordered.
-   */
+  /** pi tool batching. Sequential keeps one batch ordered. */
   readonly toolExecution?: "parallel" | "sequential";
 }
 

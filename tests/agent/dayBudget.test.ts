@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
-import { createDelegateHandlers } from "@/agent/orchestration/delegates";
+import { runAgent } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
 import type { ModelAdapter, ModelResponse, ToolCall } from "@/harness/types";
 
@@ -56,14 +56,11 @@ async function plan(summary: string) {
     agent: "meal_logger",
     spanId: "meal",
   });
-  const built = createDelegateHandlers({
+  const outcome = await runAgent("planner", "规划晚饭", {
     ctx: { adapter: model, ledger, artifacts: createArtifactStore(), parentSpanId: "parent" },
     readToday: async () => ({ kcal: 400, proteinG: 0, fatG: 0, carbsG: 0 }),
     readTarget: async () => ({ kcalTarget: 1900 }),
   });
-  const handler = built.tools.get("delegate_planning");
-  if (!handler) throw new Error("missing planner");
-  const outcome = await handler({ task: "规划晚饭", dependsOn: ["meal_logger"] });
   if (typeof outcome === "string") throw new Error(outcome);
   return { outcome, ledger };
 }

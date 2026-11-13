@@ -453,7 +453,7 @@ export async function* runWithPi(
       label: name,
       description: schema?.function.description ?? `Callable tool: ${name}`,
       parameters: PERMISSIVE_PARAMETERS,
-      executionMode: name.startsWith("delegate_") ? "parallel" : "sequential",
+      executionMode: "sequential",
       ...(name === SUBMIT_ANSWER_TOOL ? { prepareArguments: prepareSubmitArgs } : {}),
       execute: async (toolCallId, params) => {
         const args = preparedArgs.get(toolCallId) ?? asRecord(params);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
 import { groundClaimNumbers } from "@/agent/orchestration/citationFacts";
-import { createDelegateHandlers } from "@/agent/orchestration/delegates";
+import { runAgent } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
 import { checkNumericProvenance } from "@/harness/numericProvenanceGate";
 import type { ModelAdapter, ModelResponse, ToolCall } from "@/harness/types";
@@ -58,7 +58,7 @@ async function research(claim: string) {
   const model = adapter(claim);
   const ledger = createFactLedger();
   const artifacts = createArtifactStore();
-  const built = createDelegateHandlers({
+  const outcome = await runAgent("evidence_researcher", "为什么维生素 D 重要", {
     ctx: { adapter: model, ledger, artifacts, parentSpanId: "parent" },
     searchEvidence: async () => [SECTION],
     citationRegistry: {
@@ -73,9 +73,6 @@ async function research(claim: string) {
     },
     evidenceSet: { sourceVersion: "test", sectionIds: [SECTION.sectionId] },
   });
-  const handler = built.tools.get("delegate_evidence_research");
-  if (!handler) throw new Error("missing evidence delegate");
-  const outcome = await handler({ task: "为什么维生素 D 重要" });
   if (typeof outcome === "string") throw new Error(outcome);
   return { outcome, ledger };
 }

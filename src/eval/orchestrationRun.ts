@@ -3,7 +3,7 @@
 // final prose: the script copies fact ids and values out of tool results.
 
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
-import { createDelegateHandlers, type DelegateDeps } from "@/agent/orchestration/delegates";
+import type { DelegateDeps } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
 import type { CitationRegistry } from "@/harness/citationGate";
 import { consumeTurn, turn, type AnyTurnEvent } from "@/harness/turn";
@@ -248,7 +248,7 @@ function composeAnswer(blob: string): ModelResponse {
 
 export function createOrchestrationFixture(adapter: ModelAdapter, parentSpanId = "orchestrator"): {
   readonly tools: ReadonlyMap<string, ToolHandler>;
-  readonly schemas: ReturnType<typeof createDelegateHandlers>["schemas"];
+  readonly schemas: readonly [];
   readonly portions: number[];
   readonly ledger: ReturnType<typeof createFactLedger>;
   readonly artifacts: ReturnType<typeof createArtifactStore>;
@@ -290,8 +290,7 @@ export function createOrchestrationFixture(adapter: ModelAdapter, parentSpanId =
     readToday: async () => ({ kcal: 400, proteinG: 30, fatG: 10, carbsG: 40 }),
     readTarget: async () => ({ kcalTarget: 1900 }),
   };
-  const built = createDelegateHandlers(deps);
-  return { tools: built.tools, schemas: built.schemas, portions, ledger, artifacts, deps };
+  return { tools: new Map(), schemas: [], portions, ledger, artifacts, deps };
 }
 
 export function costByAgent(events: readonly AnyTurnEvent[]): Record<string, number> | undefined {

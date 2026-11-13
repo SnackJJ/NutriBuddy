@@ -1406,7 +1406,6 @@ async function* runUtteranceTurn(
     registerObservationFacts(ledger, observation, { ...factScope, source: "query_catalog" });
   }
   let result: TurnResult | undefined;
-  let failedReasons: string[] = [];
   let lastWriteProposalData: WriteProposalData | undefined;
   let lastResolverMiss: ResolverMissProjection | undefined;
   let lastLogMealActArgs: Readonly<Record<string, unknown>> | undefined;
@@ -1494,7 +1493,6 @@ async function* runUtteranceTurn(
     // Per attempt, like the proposal itself: a blocked attempt's proposal is not
     // the one this attempt's answer describes, so its figures must not ground it.
     const proposalObservations: Observation[] = [];
-    failedReasons = [];
     const carriedArtifacts = artifacts.list().slice();
     artifacts.clear();
     for (const artifact of carriedArtifacts) artifacts.put(artifact);
@@ -1526,9 +1524,6 @@ async function* runUtteranceTurn(
       ...(composeToolChoice ? { toolChoice: composeToolChoice } : {}),
       ...(ports.delegateDeps ? { thinking: composeThinking } : {}),
       retrievedEvidence: composeRetrieved,
-      toolExecution: [...(composeTools?.keys() ?? [])].some((name) => name.startsWith("delegate_"))
-        ? "parallel"
-        : "sequential",
     };
     const gen = runWithPi(
       attempt === 0
@@ -1625,27 +1620,6 @@ async function* runUtteranceTurn(
             });
             proposalFactIds.push(...registered.map((fact) => fact.factId));
           }
-        }
-
-        if (outcome.kind === "ok" && outcome.name.startsWith("delegate_")) {
-          const childCalls = readChildModelCalls(outcome.data);
-          for (const call of childCalls) {
-            yield {
-              ...nextMetadata(),
-              type: "model_call",
-              step: next.value.step,
-              model: call.model,
-              thinking: call.thinking,
-              latencyMs: call.latencyMs,
-              ...(call.usage ? { usage: call.usage } : {}),
-              ...(typeof call.costUsd === "number" ? { costUsd: call.costUsd } : {}),
-              agent: call.agent,
-              spanId: call.spanId,
-              parentSpanId: call.parentSpanId,
-            };
-          }
-          const reason = readDelegateFailure(outcome.data);
-          if (reason) failedReasons.push(reason);
         }
 
         if (outcome.kind === "typed_miss" && outcome.name === "log_meal") {
@@ -1799,7 +1773,7 @@ async function* runUtteranceTurn(
   }
 
   const finished = attachArtifacts(
-    quoteFailedDelegates(result!, [...executedFailures, ...failedReasons]),
+    quoteFailedDelegates(result!, executedFailures),
     artifacts.list(),
   );
   const clock = ports.clock ?? (() => new Date());
@@ -1957,9 +1931,6 @@ function createRunTurnInput(
     agent: ports.agent,
     spanId: ports.spanId,
     parentSpanId: ports.parentSpanId,
-    toolExecution: [...(ports.tools?.keys() ?? [])].some((name) => name.startsWith("delegate_"))
-      ? "parallel"
-      : "sequential",
     userContext: ports.userContext,
     interactionStore: ports.interactionStore,
     queryCatalog: ports.queryCatalog,

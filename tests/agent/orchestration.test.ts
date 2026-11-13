@@ -61,12 +61,33 @@ describe("multi-agent orchestration", () => {
     );
 
     expect(terminals).toHaveLength(1);
+    expect(events.filter((event) => event.type === "model_call" && event.agent === "orchestrator")).toHaveLength(2);
     expect(delegates).toEqual([
       "delegate_meal_logging",
       "delegate_evidence_research",
       "delegate_planning",
       "submit_answer",
     ]);
+    const progress: { kind: "act" | "observe"; name: string }[] = [];
+    for (const event of events) {
+      if (event.type !== "step") continue;
+      const agentEvent = event.agentEvent;
+      if (agentEvent.type === "act" && agentEvent.toolCall?.name.startsWith("delegate_")) {
+        progress.push({ kind: "act", name: agentEvent.toolCall.name });
+      }
+      if (agentEvent.type === "observe" && agentEvent.toolResult?.name.startsWith("delegate_")) {
+        progress.push({ kind: "observe", name: agentEvent.toolResult.name });
+      }
+    }
+    const mealAct = progress.findIndex((item) => item.kind === "act" && item.name === "delegate_meal_logging");
+    const evidenceAct = progress.findIndex((item) => item.kind === "act" && item.name === "delegate_evidence_research");
+    const firstObserve = progress.findIndex((item) => item.kind === "observe");
+    const mealObserve = progress.findIndex((item) => item.kind === "observe" && item.name === "delegate_meal_logging");
+    const planAct = progress.findIndex((item) => item.kind === "act" && item.name === "delegate_planning");
+    expect(mealAct).toBeGreaterThanOrEqual(0);
+    expect(evidenceAct).toBeGreaterThanOrEqual(0);
+    expect(Math.max(mealAct, evidenceAct)).toBeLessThan(firstObserve);
+    expect(planAct).toBeGreaterThan(mealObserve);
     expect(portions).toEqual([180]);
     expect(result.proposal?.portionG).toBe(180);
     expect(result.proposal?.foodName).toBe("燕麦");
@@ -110,7 +131,7 @@ describe("multi-agent orchestration", () => {
         : [],
     );
     expect(names).toEqual(["submit_answer"]);
-    expect(names.some((name) => name.startsWith("delegate_"))).toBe(false);
+    expect(events.some((event) => event.type === "model_call" && event.agent !== "orchestrator")).toBe(false);
     expect(result.stopReason).toBe("end_turn");
     expect(result.reply).toContain("蛋白质");
   });

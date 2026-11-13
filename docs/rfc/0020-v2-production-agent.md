@@ -66,14 +66,14 @@
 
 1. `SubagentSpec<Brief, Artifact>`：`name`、`briefSchema`、`artifactSchema`（zod）、`systemPrompt`、`tools`、`tier`、`budget{maxSteps,maxTokens}`。
 2. `runSubagent(spec, brief, ctx)`：新建 pi `Agent`（**全新上下文**，不带编排者历史），跑到它调用终止工具 `return_artifact`（参数按 `artifactSchema` 校验，失败带反馈重试，超预算 fail-closed 返回 `{status:'failed', reason}`）；产物写入本轮 `ArtifactStore`（内存，随轨迹持久化），返回 `{artifactId, summary}`。
-3. 编排者看到的子 agent 就是工具：`delegate_meal_logging(brief)`、`delegate_evidence_research(brief)`、`delegate_planning(brief)`；工具结果只含 artifactId + 摘要 + 关键事实 id；`submit_answer` 可引用 artifactId，由 turn 层展开（例如 proposal 卡片、引用列表）。
+3. 编排不把子 agent 暴露成模型工具。第一次调用只提交 `plan_turn`。runtime 按 `dependsOn` 分层执行，进度事件名为 `delegate_meal_logging`、`delegate_evidence_research`、`delegate_planning`。结果写入本轮 artifact store 和 fact ledger。compose 只开放 `submit_answer`；direct 额外开放 `query_catalog` 和 `recall_memory`。`submit_answer` 可引用 artifactId，由 turn 层展开。
 4. 子 agent：
    - `meal_logger`：工具 = catalog 搜索/解析、份量词典查询、`log_meal`（只产 proposal）；artifact = proposal 引用 + 解析不确定项。
    - `evidence_researcher`：工具 = 混合检索；artifact = `{claims[], citations: CitationRef[]}`，引用经 registry 校验。
    - `planner`：工具 = 今日摄入、目标/缺口（确定性计算）、catalog 查询；artifact = 计划条目，**所有数字来自工具结果的 fact id**（numeric provenance gate 对 artifact 同样生效）。
 5. fact ledger 跨 agent：子 agent 工具产出的数字登记在本轮共享 ledger，编排者最终答案的 numeric provenance 校验可以引用它们。
 6. 层级轨迹：事件带 `spanId`/`parentSpanId`/`agent`；每个子 agent 的 token、成本、延迟单独记账；eval 报告按 agent 分列成本。
-7. 编排者 system prompt 更新：何时委派、何时直接回答（简单问答不委派）。
+7. 简单问答走 direct，不跑子 agent。复合请求是 route 一次加 compose 一次。
 8. 验收：假模型驱动的端到端测试——"早饭吃了两个鸡蛋一碗燕麦，再告诉我维生素 D 为什么重要，帮我规划晚饭" 一轮内触发三个委派、产出 proposal + 带引用说明 + 计划，终止事件恰好一个，所有数字有出处；子 agent 预算耗尽 / artifact 校验失败的 fail-closed 测试；eval 新增多 agent 用例。
 
 ## M5 — 可观测性与生产化

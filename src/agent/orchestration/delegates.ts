@@ -1,5 +1,4 @@
-// The orchestrator sees three tools. Each one runs a subagent and returns only
-// an artifact id, a summary, and the fact ids the artifact cites.
+// Subagent specs. A validated plan runs them. The model does not see delegate tools.
 
 import { z } from "zod";
 import { checkCitations } from "@/harness/citationGate";
@@ -11,7 +10,6 @@ import { computeRemaining } from "@/lib/todayTotals";
 import type { HandlerOutcome, JsonValue } from "@/harness/toolOutcome";
 import type { ToolHandler, ToolSchema } from "@/harness/types";
 import type { PortionLookup } from "./portionLookup";
-import { createDelegateCache, normalizeBrief, type DelegateCache } from "./delegateCache";
 import { groundClaimNumbers } from "./citationFacts";
 import { formatFactLine } from "./factText";
 import type { FactLedger } from "./ledger";
@@ -58,29 +56,11 @@ const planArtifact = z.object({
 });
 
 /** A brief names the task. It is not a place to copy the conversation. */
-export const DELEGATE_TASK_MAX_CHARS = 400;
+const BRIEF_MAX_CHARS = 400;
 
 const brief = z.object({
-  task: z.string().min(1).max(DELEGATE_TASK_MAX_CHARS),
-  dependsOn: z.array(z.string()).optional(),
+  task: z.string().min(1).max(BRIEF_MAX_CHARS),
 });
-
-const DELEGATE_PARAMETERS = {
-  properties: {
-    task: {
-      type: "string",
-      maxLength: DELEGATE_TASK_MAX_CHARS,
-      description:
-        "One sentence naming the task. Do not restate the conversation, the user's numbers, or earlier tool results.",
-    },
-    dependsOn: {
-      type: "array",
-      description:
-        'Agent names this call must wait for. delegate_planning sets ["meal_logger"] when the plan uses the meal logged in this turn. Omit it when the call is independent.',
-    },
-  },
-  required: ["task"],
-};
 
 function schema(
   name: string,
@@ -106,24 +86,6 @@ function schema(
     },
   };
 }
-
-export const DELEGATE_TOOL_SCHEMAS: readonly ToolSchema[] = [
-  schema(
-    "delegate_meal_logging",
-    "Log foods the user ate. Returns a proposal artifact. Does not commit. Independent of the other delegates. Emit it in the same response as any other independent delegate.",
-    DELEGATE_PARAMETERS,
-  ),
-  schema(
-    "delegate_evidence_research",
-    "Find corpus citations for a why-question. Returns claims and citations. Independent of the other delegates. Emit it in the same response as any other independent delegate.",
-    DELEGATE_PARAMETERS,
-  ),
-  schema(
-    "delegate_planning",
-    'Plan a meal from today\'s intake and the user\'s target. Every number cites a fact id. When the plan uses the meal logged in this turn, emit this in the same response as delegate_meal_logging and set dependsOn to ["meal_logger"]. The runtime runs it after that meal. Do not wait for a later round.',
-    DELEGATE_PARAMETERS,
-  ),
-];
 
 export interface DelegateDeps {
   readonly ctx: SubagentContext;
@@ -355,14 +317,8 @@ function planSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof planArtifact>
   };
 }
 
-export interface DelegateBundle {
-  readonly tools: ReadonlyMap<string, ToolHandler>;
-  readonly schemas: readonly ToolSchema[];
-}
-
 function pack(
   result: Awaited<ReturnType<typeof runSubagent>>,
-  cached: boolean,
   ledger: DelegateDeps["ctx"]["ledger"],
 ): HandlerOutcome {
   const childModelCalls = JSON.parse(JSON.stringify(result.childModelCalls)) as JsonValue;
@@ -380,50 +336,16 @@ function pack(
     factIds: [...result.factIds],
     ...(facts.length > 0 ? { facts } : {}),
     childModelCalls,
-    ...(cached ? { cached: true } : {}),
   });
-}
-
-async function dispatch<Artifact>(
-  agent: string,
-  spec: SubagentSpec<Artifact>,
-  args: Readonly<Record<string, unknown>>,
-  deps: DelegateDeps,
-  cache: DelegateCache,
-): Promise<HandlerOutcome> {
-  const normalized = normalizeBrief(args);
-  const ran = await cache.run(agent, normalized, async () => {
-    const result = await runSubagent(spec, { task: normalized.task, dependsOn: [...normalized.dependsOn] }, deps.ctx);
-    const stored =
-      result.status === "ok"
-        ? deps.ctx.artifacts.list().find((item) => item.artifactId === result.artifactId)
-        : undefined;
-    return { result, stored };
-  });
-  if (ran.cached && ran.result.status === "ok") {
-    const stored = cache.recall(ran.result.artifactId);
-    if (stored) deps.ctx.artifacts.put(stored);
-  }
-  return pack(ran.result, ran.cached && ran.result.status === "ok", deps.ctx.ledger);
-}
-
-export function createDelegateHandlers(deps: DelegateDeps): DelegateBundle {
-  const cache = createDelegateCache();
-  const tools = new Map<string, ToolHandler>([
-    ["delegate_meal_logging", (args) => dispatch("meal_logger", mealSpec(deps), args, deps, cache)],
-    ["delegate_evidence_research", (args) => dispatch("evidence_researcher", evidenceSpec(deps), args, deps, cache)],
-    ["delegate_planning", (args) => dispatch("planner", planSpec(deps), args, deps, cache)],
-  ]);
-  return { tools, schemas: DELEGATE_TOOL_SCHEMAS };
 }
 
 async function runSpec<Artifact>(
   spec: SubagentSpec<Artifact>,
-  brief: string,
+  task: string,
   deps: DelegateDeps,
 ): Promise<HandlerOutcome> {
-  const result = await runSubagent(spec, { task: brief }, deps.ctx);
-  return pack(result, false, deps.ctx.ledger);
+  const result = await runSubagent(spec, { task }, deps.ctx);
+  return pack(result, deps.ctx.ledger);
 }
 
 export async function runAgent(
