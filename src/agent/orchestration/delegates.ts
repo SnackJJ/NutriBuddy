@@ -110,17 +110,17 @@ function schema(
 export const DELEGATE_TOOL_SCHEMAS: readonly ToolSchema[] = [
   schema(
     "delegate_meal_logging",
-    "Log foods the user ate. Returns a proposal artifact. Does not commit. Independent of the other delegates.",
+    "Log foods the user ate. Returns a proposal artifact. Does not commit. Independent of the other delegates. Emit it in the same response as any other independent delegate.",
     DELEGATE_PARAMETERS,
   ),
   schema(
     "delegate_evidence_research",
-    "Find corpus citations for a why-question. Returns claims and citations. Independent of the other delegates.",
+    "Find corpus citations for a why-question. Returns claims and citations. Independent of the other delegates. Emit it in the same response as any other independent delegate.",
     DELEGATE_PARAMETERS,
   ),
   schema(
     "delegate_planning",
-    'Plan a meal from today\'s intake and the user\'s target. Every number cites a fact id. Set dependsOn to ["meal_logger"] when this plan uses the meal logged in this turn.',
+    'Plan a meal from today\'s intake and the user\'s target. Every number cites a fact id. When the plan uses the meal logged in this turn, emit this in the same response as delegate_meal_logging and set dependsOn to ["meal_logger"]. The runtime runs it after that meal. Do not wait for a later round.',
     DELEGATE_PARAMETERS,
   ),
 ];

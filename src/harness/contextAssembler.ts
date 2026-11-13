@@ -38,7 +38,11 @@ export const DEFAULT_SYSTEM_PROMPT =
   "5. Mention safety warnings or profile restrictions only when directly relevant to the foods or questions discussed.\n" +
   "6. Delegation: answer a simple question yourself and do not call delegate_* . " +
   "Call delegate_meal_logging when the user wants a meal logged, delegate_evidence_research when they ask why a nutrient matters, " +
-  "and delegate_planning when they want a meal planned. A request that asks for all three is three delegations in the same turn. " +
+  "and delegate_planning when they want a meal planned. " +
+  "When more than one applies, emit every independent delegate in the same response so they run together. " +
+  "If the plan uses the meal from this turn, include delegate_planning in that same response with dependsOn [\"meal_logger\"]. " +
+  "The runtime runs that plan after the meal finishes. Do not spend a later round waiting for it. " +
+  "After the delegates return, call submit_answer once. " +
   "If a delegate returns status \"failed\", tell the user that agent failed and quote the reason. Do not invent the missing proposal, citation, or plan.";
 
 // ─── Tool Definitions ─────────────────────────────────────────────────

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assembleContextV2 } from "@/agent/context/assemble";
 import { delegateContextDigest } from "@/agent/context/toolDigest";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
-import { createDelegateHandlers } from "@/agent/orchestration/delegates";
+import { createDelegateHandlers, DELEGATE_TOOL_SCHEMAS } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
 import {
   orchestratorDimensionNote,
@@ -15,6 +15,12 @@ import type { ModelAdapter, ModelResponse, ToolCall } from "@/harness/types";
 const USAGE = { promptTokens: 10, completionTokens: 2, totalTokens: 12 };
 
 describe("orchestrator cost", () => {
+  it("tells the planner to share the meal's response and let the runtime order it", () => {
+    const planning = DELEGATE_TOOL_SCHEMAS.find((schema) => schema.function.name === "delegate_planning");
+    expect(planning?.function.description).toContain("same response");
+    expect(planning?.function.description).toContain("meal_logger");
+  });
+
   it("shows a delegate result to the orchestrator as summary and fact ids", () => {
     const rendered = JSON.stringify({
       status: "ok",
