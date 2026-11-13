@@ -1,5 +1,6 @@
-// The chat route's orchestrator. Tier defaults to pro. Thinking defaults to on,
-// which is what runWithPi does when the caller does not pass the flag.
+// The chat route's orchestrator. Tier defaults to pro. Thinking defaults to
+// off: this agent routes and narrates, and the subagents keep their own
+// setting. Set NUTRIBUDDY_ORCHESTRATOR_THINKING=on to turn it back on.
 
 import type { ModelTier } from "@/harness/types";
 
@@ -14,7 +15,7 @@ export function readOrchestratorConfig(
   const tierRaw = env.NUTRIBUDDY_ORCHESTRATOR_TIER?.trim().toLowerCase();
   const tier: ModelTier = tierRaw === "flash" ? "flash" : "pro";
   const thinkingRaw = env.NUTRIBUDDY_ORCHESTRATOR_THINKING?.trim().toLowerCase();
-  const thinking = thinkingRaw !== "0" && thinkingRaw !== "false" && thinkingRaw !== "off";
+  const thinking = thinkingRaw === "1" || thinkingRaw === "true" || thinkingRaw === "on";
   return { tier, thinking };
 }
 

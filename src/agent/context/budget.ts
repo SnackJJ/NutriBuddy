@@ -1,5 +1,8 @@
 // Per-section token ceilings (RFC 0020 M2). The stable prefix is counted but
-// never cut: its bytes are the prompt-cache key.
+// never cut: its bytes are the prompt-cache key, so a call after the first
+// pays the cached rate. The 2026-11-13 smoke measured that prefix at 9792
+// against an 8192 ceiling. The ceiling is the measured size, with room for
+// the placeholder instructions added after that run.
 
 export interface ContextBudget {
   readonly stablePrefix: number;
@@ -13,7 +16,7 @@ export interface ContextBudget {
 }
 
 export const DEFAULT_CONTEXT_BUDGET: ContextBudget = {
-  stablePrefix: 8192,
+  stablePrefix: 12288,
   coreMemory: 1024,
   recalledMemory: 1536,
   todayState: 1024,
