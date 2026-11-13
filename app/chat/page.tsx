@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import type { ChatMessage, WriteProposalData } from "@/harness/types";
 import { extractSources, friendlyToolName } from "@/lib/chatHelpers";
+import { delegateProgressLabel, noteDelegateProgress, type DelegateProgress } from "@/lib/delegateProgress";
 import {
   indexCitations,
   resolveCitationChips,
@@ -177,11 +178,13 @@ interface AssistantStreamState {
   resolverMiss?: ResolverMissProjection;
   artifacts: StreamArtifact[];
   plans: { label: string; detail: string }[];
+  delegateProgress: DelegateProgress[];
 }
 
 interface AssistantStreamHandlers {
   readonly setCurrentTool: (tool: string | null) => void;
   readonly setPartialResponse: (content: string) => void;
+  readonly setDelegateProgress: (rows: readonly DelegateProgress[]) => void;
 }
 
 function createAssistantStreamState(): AssistantStreamState {
@@ -197,6 +200,7 @@ function createAssistantStreamState(): AssistantStreamState {
     resolverMiss: undefined,
     artifacts: [],
     plans: [],
+    delegateProgress: [],
   };
 }
 
@@ -327,6 +331,11 @@ function applyAgentEvent(
     case "act":
       if (agentEvent.toolCall) {
         handlers.setCurrentTool(friendlyToolName(agentEvent.toolCall.name));
+        state.delegateProgress = [...noteDelegateProgress(state.delegateProgress, {
+          type: "act",
+          toolCall: agentEvent.toolCall,
+        })];
+        handlers.setDelegateProgress(state.delegateProgress);
       }
       return;
     case "observe":
@@ -337,6 +346,11 @@ function applyAgentEvent(
           result: agentEvent.toolResult.result,
         });
         handlers.setCurrentTool(null);
+        state.delegateProgress = [...noteDelegateProgress(state.delegateProgress, {
+          type: "observe",
+          toolResult: agentEvent.toolResult,
+        })];
+        handlers.setDelegateProgress(state.delegateProgress);
       }
 
       if (agentEvent.content) {
@@ -514,6 +528,27 @@ function ThinkingIndicator() {
       </span>
       <span className="text-sm text-gray-500">Thinking…</span>
     </div>
+  );
+}
+
+/** Delegate start and artifact summary. The answer is not rendered here. */
+function DelegateProgressList({ rows }: { rows: readonly DelegateProgress[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <ul className="space-y-1" data-delegate-progress="true">
+      {rows.map((row, index) => (
+        <li
+          key={`${row.name}-${index}`}
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-700"
+        >
+          <span className="font-medium text-gray-900">
+            {delegateProgressLabel(row.name)}
+            {row.state === "running" ? "…" : ""}
+          </span>
+          {row.summary ? <span className="mt-0.5 block text-gray-600">{row.summary}</span> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -1421,6 +1456,7 @@ export default function ChatPage() {
   const [streaming, setStreaming] = useState(false);
   const [currentTool, setCurrentTool] = useState<string | null>(null);
   const [partialResponse, setPartialResponse] = useState<string>("");
+  const [delegateProgress, setDelegateProgress] = useState<readonly DelegateProgress[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState<TodaySnapshot | null>(null);
   const [todayExpanded, setTodayExpanded] = useState(false);
@@ -1502,7 +1538,7 @@ export default function ChatPage() {
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, partialResponse, currentTool, pendingProposal, scrollToBottom]);
+  }, [messages, partialResponse, currentTool, delegateProgress, pendingProposal, scrollToBottom]);
 
   // Auto-resize the textarea (single row, no manual resize)
   useEffect(() => {
@@ -1532,6 +1568,7 @@ export default function ChatPage() {
       setError(null);
       setCurrentTool(null);
       setPartialResponse("");
+      setDelegateProgress([]);
       setPendingProposal(null);
       setPendingResolverMiss(null);
       setRetryable(null);
@@ -1572,7 +1609,7 @@ export default function ChatPage() {
           response,
           trackedStreamHandler(
             streamState,
-            { setCurrentTool, setPartialResponse },
+            { setCurrentTool, setPartialResponse, setDelegateProgress },
             "An unexpected error occurred.",
           ),
         );
@@ -1652,10 +1689,11 @@ export default function ChatPage() {
     async (pending: PendingTurn) => {
       const storage = window.sessionStorage;
       setStreaming(true);
+      setDelegateProgress([]);
       setError(null);
 
       const streamState = createAssistantStreamState();
-      const handlers = { setCurrentTool, setPartialResponse };
+      const handlers = { setCurrentTool, setPartialResponse, setDelegateProgress };
       let userText: string | undefined;
       let sawTerminal = false;
       let lastSeq = pending.lastSeq;
@@ -1849,6 +1887,7 @@ export default function ChatPage() {
       const mealType = priorMiss.mealType ?? "snack";
       // Keep picker visible until the structured turn succeeds (Codex review).
       setStreaming(true);
+      setDelegateProgress([]);
       setError(null);
 
       try {
@@ -1878,7 +1917,7 @@ export default function ChatPage() {
           response,
           trackedStreamHandler(
             streamState,
-            { setCurrentTool, setPartialResponse },
+            { setCurrentTool, setPartialResponse, setDelegateProgress },
             "Candidate log failed.",
           ),
         );
@@ -2015,7 +2054,7 @@ export default function ChatPage() {
           response,
           trackedStreamHandler(
             streamState,
-            { setCurrentTool, setPartialResponse },
+            { setCurrentTool, setPartialResponse, setDelegateProgress },
             "Edit failed.",
           ),
         );
@@ -2094,7 +2133,7 @@ export default function ChatPage() {
         // pending-turn entry through the same handler as every other path (§5).
         const confirmBookkeeping = trackedStreamHandler(
           createAssistantStreamState(),
-          { setCurrentTool: () => {}, setPartialResponse: () => {} },
+          { setCurrentTool: () => {}, setPartialResponse: () => {}, setDelegateProgress: () => {} },
           "Confirmation failed.",
         );
         await readChatStream(response, (event) => {
@@ -2231,6 +2270,10 @@ export default function ChatPage() {
             ))}
 
             {/* Streaming indicators */}
+            {streaming && delegateProgress.length > 0 && (
+              <DelegateProgressList rows={delegateProgress} />
+            )}
+
             {streaming && currentTool && <ToolBanner tool={currentTool} />}
 
             {streaming && partialResponse && (
