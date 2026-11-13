@@ -15,6 +15,10 @@ export interface FactScope {
 const KEY_UNITS: Readonly<Record<string, { readonly unit: string; readonly column?: string }>> = {
   kcal: { unit: "kcal", column: "kcal" },
   total_kcal: { unit: "kcal", column: "kcal" },
+  target_kcal: { unit: "kcal", column: "kcal" },
+  consumed_kcal: { unit: "kcal", column: "kcal" },
+  pending_kcal: { unit: "kcal", column: "kcal" },
+  remaining_kcal: { unit: "kcal", column: "kcal" },
   grams: { unit: "g", column: "portion_g" },
   portion_g: { unit: "g", column: "portion_g" },
   portiong: { unit: "g", column: "portion_g" },

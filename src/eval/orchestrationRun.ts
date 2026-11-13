@@ -158,28 +158,15 @@ function evidenceResearcher(joined: string): ModelResponse {
 
 function planner(joined: string): ModelResponse {
   const facts = listedFacts(joined);
-  if (!joined.includes("protein_g")) return reply({ toolCalls: [call("today_intake", {})] });
-  if (!facts.some((fact) => fact.value === 1900 && fact.unit === "kcal")) {
-    return reply({ toolCalls: [call("read_target", {})] });
-  }
-  if (!facts.some((fact) => fact.value === 1500 && fact.unit === "kcal")) {
-    const consumed = facts.find((fact) => fact.value === 400 && fact.unit === "kcal");
-    const target = facts.find((fact) => fact.value === 1900 && fact.unit === "kcal");
-    return reply({
-      toolCalls: [
-        call("goal_gap", {
-          consumedFactId: consumed?.factId ?? "",
-          targetFactId: target?.factId ?? "",
-        }),
-      ],
-    });
-  }
-  const gap = facts.find((fact) => fact.value === 1500 && fact.unit === "kcal");
+  const remainingRaw = /"remaining_kcal":(-?\d+(?:\.\d+)?)/.exec(joined)?.[1];
+  if (!remainingRaw) return reply({ toolCalls: [call("compute_day_budget", {})] });
+  const gap = facts.find((fact) => fact.unit === "kcal" && fact.value === Number(remainingRaw));
+  const token = gap ? `{{fact:${gap.factId}}}` : "";
   return reply({
     toolCalls: [
       call("return_artifact", {
-        summary: "晚饭还剩 1500 kcal",
-        items: [{ label: "晚饭", detail: "还剩 1500 kcal", factIds: gap ? [gap.factId] : [] }],
+        summary: `晚饭还剩 ${token}`,
+        items: [{ label: "晚饭", detail: `还剩 ${token}`, factIds: gap ? [gap.factId] : [] }],
       }),
     ],
   });

@@ -77,7 +77,7 @@ describe("multi-agent orchestration", () => {
     );
     expect(kinds?.slice().sort()).toEqual(["evidence", "meal_proposal", "plan"]);
     expect(result.reply).toContain("180 g");
-    expect(result.reply).toContain("1500 kcal");
+    expect(result.reply).toContain("1372 kcal");
     expect(result.stopReason).toBe("write_proposal");
 
     const parent = events.find((event) => event.type === "model_call" && event.agent === "orchestrator");

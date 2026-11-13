@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { checkCitations } from "@/harness/citationGate";
-import { checkNumericProvenance } from "@/harness/numericProvenanceGate";
+import { checkNumericProvenance, extractNumbersFromProse } from "@/harness/numericProvenanceGate";
 import type { CitationRegistry } from "@/harness/citationGate";
 import { LOG_MEAL_SCHEMA } from "@/harness/logMeal";
 import type { TurnEvidenceSet } from "@/harness/turn";
@@ -14,6 +14,7 @@ import type { PortionLookup } from "./portionLookup";
 import { createDelegateCache, normalizeBrief, type DelegateCache } from "./delegateCache";
 import { groundClaimNumbers } from "./citationFacts";
 import { formatFactLine } from "./factText";
+import type { FactLedger } from "./ledger";
 import { runSubagent, type ChildModelCall, type SubagentContext, type SubagentSpec } from "./runSubagent";
 
 const BUDGET = { maxSteps: 6, maxTokens: 8000 };
@@ -201,52 +202,70 @@ function evidenceTools(deps: DelegateDeps): {
   };
 }
 
+function pendingProposalKcal(ledger: FactLedger): number {
+  let sum = 0;
+  for (const fact of ledger.all()) {
+    if (fact.column === "kcal" && fact.source.startsWith("log_meal")) sum += fact.value;
+  }
+  return sum;
+}
+
 function plannerTools(deps: DelegateDeps): { tools: Map<string, ToolHandler>; schemas: ToolSchema[] } {
   const tools = new Map<string, ToolHandler>();
-  tools.set("today_intake", async () => {
+  tools.set("compute_day_budget", async () => {
     if (!deps.readToday) return toolError("today's intake is unavailable");
-    const today = await deps.readToday();
-    return ok({
-      kcal: today.kcal,
-      protein_g: today.proteinG,
-      fat_g: today.fatG,
-      carbs_g: today.carbsG,
-    });
-  });
-  tools.set("read_target", async () => {
     if (!deps.readTarget) return toolError("the calorie target is unavailable");
+    const today = await deps.readToday();
     const target = await deps.readTarget();
     if (target.kcalTarget === null) return toolError("no calorie target on the profile");
-    return ok({ kcal: target.kcalTarget });
-  });
-  tools.set("goal_gap", async (args) => {
-    const ledger = deps.ctx.ledger;
-    const consumed = ledger.get(String(args.consumedFactId ?? ""));
-    const target = ledger.get(String(args.targetFactId ?? ""));
-    if (!consumed || !target) return toolError("goal_gap needs fact ids that are already in the ledger");
+    const pending = pendingProposalKcal(deps.ctx.ledger);
+    const consumed = today.kcal + pending;
     const remaining = computeRemaining(
-      { kcal: consumed.value, proteinG: 0, fatG: 0, carbsG: 0 },
-      { kcalTarget: target.value, proteinTargetG: null, fatTargetG: null, carbsTargetG: null },
+      { kcal: consumed, proteinG: 0, fatG: 0, carbsG: 0 },
+      { kcalTarget: target.kcalTarget, proteinTargetG: null, fatTargetG: null, carbsTargetG: null },
     );
     if (remaining.kcal === null) return toolError("could not subtract the target");
-    return ok({ kcal: remaining.kcal });
+    return ok({
+      target_kcal: target.kcalTarget,
+      consumed_kcal: consumed,
+      pending_kcal: pending,
+      remaining_kcal: remaining.kcal,
+    });
   });
   if (deps.queryCatalog) tools.set("query_catalog", deps.queryCatalog);
   return {
     tools,
     schemas: [
-      schema("today_intake", "Today's consumed macros from the ledger."),
-      schema("read_target", "The profile calorie target."),
-      schema("goal_gap", "Subtract two kcal facts. Pass consumedFactId and targetFactId.", {
-        properties: {
-          consumedFactId: { type: "string" },
-          targetFactId: { type: "string" },
-        },
-        required: ["consumedFactId", "targetFactId"],
-      }),
+      schema(
+        "compute_day_budget",
+        "Profile target, today's log, this turn's unconfirmed meal, and the kcal still left. Each figure is registered as a fact.",
+      ),
       ...(deps.queryCatalog ? [schema("query_catalog", "Catalog lookup.")] : []),
     ],
   };
+}
+
+const FACT_PLACEHOLDER = /\{\{fact:(f\d+)(?:\|\d+)?\}\}/g;
+
+function planNumbersAreFactIds(
+  artifact: z.infer<typeof planArtifact>,
+  ledger: FactLedger,
+): string | null {
+  const texts = [artifact.summary, ...artifact.items.flatMap((item) => [item.label, item.detail])];
+  for (const id of artifact.items.flatMap((item) => item.factIds)) {
+    if (!ledger.get(id)) return `plan fact ${id} is not in the ledger`;
+  }
+  for (const text of texts) {
+    for (const match of text.matchAll(FACT_PLACEHOLDER)) {
+      const id = match[1] ?? "";
+      if (!ledger.get(id)) return `plan fact ${id} is not in the ledger`;
+    }
+    const bare = text.replace(FACT_PLACEHOLDER, " ");
+    const literals = extractNumbersFromProse(bare);
+    const first = literals[0];
+    if (first) return `plan number ${first.raw} must be a fact id`;
+  }
+  return null;
 }
 
 function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>> {
@@ -321,7 +340,8 @@ function planSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof planArtifact>
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the planner. Read today's intake and the target, call goal_gap, and cite those fact ids in the plan. Do not write a number that is not a fact.",
+      "You are the planner. Call compute_day_budget. Cite its fact ids. Write a quantity as {{fact:id}} or list the id in factIds. Do not type a number.",
+    validate: planNumbersAreFactIds,
   };
 }
 
