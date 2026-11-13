@@ -4,6 +4,7 @@
 
 import type { Observation } from "@/catalog/queryCatalog";
 import type { HandlerOutcome } from "@/harness/toolOutcome";
+import { formatFactLine } from "./factText";
 import type { Fact, FactLedger } from "./ledger";
 
 export interface FactScope {
@@ -132,14 +133,15 @@ export function withFactIds(outcome: string | HandlerOutcome, facts: readonly Fa
     value: fact.value,
     unit: fact.unit,
   }));
+  const factLines = facts.map(formatFactLine);
   if (typeof outcome === "string") {
-    return `${outcome}\nfacts:${JSON.stringify(listed)}`;
+    return `${outcome}\nfacts:${JSON.stringify(listed)}\n${factLines.join("\n")}`;
   }
   if (outcome.kind === "ok" && outcome.data && typeof outcome.data === "object" && !Array.isArray(outcome.data)) {
-    return { ...outcome, data: { ...outcome.data, facts: listed } };
+    return { ...outcome, data: { ...outcome.data, facts: listed, factLines } };
   }
   if (outcome.kind === "ok") {
-    return { ...outcome, data: { value: outcome.data, facts: listed } };
+    return { ...outcome, data: { value: outcome.data, facts: listed, factLines } };
   }
   return outcome;
 }

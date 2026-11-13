@@ -19,6 +19,11 @@ import { checkNumericProvenance } from "./numericProvenanceGate";
 import { exportGenAiTrace, genAiExportEnabled } from "../agent/telemetry/otel";
 import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "../agent/orchestration/artifacts";
 import { registerObservationFacts } from "../agent/orchestration/facts";
+import {
+  blankRenderedSpans,
+  renderFactPlaceholders,
+  type FactRenderMapping,
+} from "../agent/orchestration/factText";
 import { createFactLedger, type Fact, type FactLedger } from "../agent/orchestration/ledger";
 import { checkAdvisoryStructure, type Conflict } from "./advisoryGate";
 import {
@@ -86,8 +91,11 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
  * 1.15.0 adds optional `agent`, `spanId`, and `parentSpanId` on every event
  * (RFC 0020 M4). A turn that does not delegate omits them. `turn_end.result`
  * may also carry `artifacts`.
+ *
+ * 1.16.0 adds `fact_render`: the placeholder-to-text mapping applied before
+ * the output gate. Absent when the answer cited no fact placeholder.
  */
-export const SCHEMA_VERSION = "1.15.0";
+export const SCHEMA_VERSION = "1.16.0";
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CONFIRM_PORTS_INCOMPLETE = "confirm_ports_incomplete";
 
@@ -391,6 +399,13 @@ export interface TurnModelCallEvent extends TurnEvent {
   readonly costUsd?: number;
 }
 
+/** Placeholder substitution applied to the answer before the output gate. */
+export interface TurnFactRenderEvent extends TurnEvent {
+  readonly type: "fact_render";
+  readonly mappings: readonly FactRenderMapping[];
+  readonly unknown: readonly string[];
+}
+
 export interface TurnEndEvent extends TurnEvent {
   readonly type: "turn_end";
   readonly result: TurnResult;
@@ -402,6 +417,7 @@ export type AnyTurnEvent =
   | TurnGateVerdictEvent
   | TurnContextAssembledEvent
   | TurnModelCallEvent
+  | TurnFactRenderEvent
   | TurnEndEvent;
 
 /** Final result emitted in turn_end and returned by the turn generator. */
@@ -711,6 +727,7 @@ const MAX_OUTPUT_GATE_RETRIES = 2;
 const OUTPUT_ENTITY_CHECK = "output_entity_check";
 const OUTPUT_LEXICAL_BACKSTOP_CHECK = "output_lexical_backstop";
 const OUTPUT_NUMERIC_PROVENANCE_CHECK = "output_numeric_provenance";
+const OUTPUT_FACT_PLACEHOLDER_CHECK = "fact_placeholder";
 const OUTPUT_ADVISORY_STRUCTURE_CHECK = "output_advisory_structure";
 const OUTPUT_GATE_SUMMARY_CHECK = "post_gate_output_check";
 /**
@@ -1096,6 +1113,7 @@ function collectOutputGateChecks(
   catalog: Catalog | undefined,
   userInput: string,
   facts?: readonly Fact[],
+  numericProse?: string,
 ): OutputGateCheck[] {
   const checks: OutputGateCheck[] = [];
   const lexicalCheck = createLexicalBackstopCheck(
@@ -1119,8 +1137,10 @@ function collectOutputGateChecks(
     );
   }
 
+  const numericOutput =
+    numericProse !== undefined ? { ...result.output, prose: numericProse } : result.output;
   checks.push(
-    createNumericProvenanceCheck(result.output, observations, userInput, facts),
+    createNumericProvenanceCheck(numericOutput, observations, userInput, facts),
     createAdvisoryStructureCheck(result.output, conflicts),
   );
   return checks;
@@ -1359,6 +1379,7 @@ async function* runUtteranceTurn(
   let lastLogMealActArgs: Readonly<Record<string, unknown>> | undefined;
   let outputGateFailReasons: readonly string[] = [];
   let proposalFactIds: string[] = [];
+  let answerForRetry = "";
 
   for (let attempt = 0; attempt <= MAX_OUTPUT_GATE_RETRIES; attempt++) {
     // RFC 0004: do not leak resolver miss from a blocked attempt into a later retry.
@@ -1380,9 +1401,9 @@ async function* runUtteranceTurn(
     const history: ChatMessage[] = [...(ports.history ?? [])];
 
     // On retry, inject the blocked response and combined feedback as history
-    if (attempt > 0 && result) {
+    if (attempt > 0 && answerForRetry.length > 0) {
       history.push(
-        { role: "assistant", content: result.reply },
+        { role: "assistant", content: answerForRetry },
         {
           role: "user",
           content: buildConsolidatedGateFeedback(
@@ -1537,6 +1558,26 @@ async function* runUtteranceTurn(
     }
 
     result = next.value;
+    answerForRetry = result.reply;
+
+    const renderedAnswer = renderFactPlaceholders(result.output?.prose ?? result.reply, ledger.all());
+    if (renderedAnswer.mappings.length > 0 || renderedAnswer.unknown.length > 0) {
+      yield {
+        ...nextMetadata(),
+        type: "fact_render",
+        mappings: renderedAnswer.mappings,
+        unknown: renderedAnswer.unknown,
+      };
+    }
+    if (result.output) {
+      result = {
+        ...result,
+        reply: result.reply === (result.output.prose ?? result.reply) ? renderedAnswer.prose : result.reply,
+        output: { ...result.output, prose: renderedAnswer.prose },
+      };
+    } else if (renderedAnswer.prose !== result.reply) {
+      result = { ...result, reply: renderedAnswer.prose };
+    }
 
     // ── Issue #54: Catalog-sourced allergen tags ─────────────────────
     // FoodRef allergens in the released output come from the catalog,
@@ -1574,7 +1615,18 @@ async function* runUtteranceTurn(
       ports.catalog,
       input.content,
       ledger.all(),
+      result.output ? blankRenderedSpans(result.output.prose, renderedAnswer.spans) : undefined,
     );
+    if (renderedAnswer.mappings.length > 0 || renderedAnswer.unknown.length > 0) {
+      outputGateChecks.push(
+        createOutputGateCheck(
+          OUTPUT_FACT_PLACEHOLDER_CHECK,
+          renderedAnswer.unknown.length === 0,
+          renderedAnswer.unknown.map((id) => `Unknown fact id ${id}`),
+          "Fact placeholders resolved",
+        ),
+      );
+    }
 
     // ── Tier-2: authority claimed, evidence absent (RFC 0011 §3.6) ────
     //

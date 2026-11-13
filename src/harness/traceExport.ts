@@ -211,6 +211,8 @@ function timelineDetail(event: AnyTurnEvent, options: RedactionOptions): string 
       const cost = event.costUsd === undefined ? "-" : `$${event.costUsd}`;
       return `model=${event.model} latency=${event.latencyMs ?? "-"}ms cost=${cost}`;
     }
+    case "fact_render":
+      return `facts=${event.mappings.length} unknown=${event.unknown.length}`;
     case "turn_end":
       return `stopReason=${event.result.stopReason} steps=${event.result.steps}`;
   }

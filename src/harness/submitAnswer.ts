@@ -27,19 +27,22 @@ export const SUBMIT_ANSWER_SCHEMA: ToolSchema = {
     name: SUBMIT_ANSWER_TOOL,
     description:
       "Submit the final answer with structured food references and advisory rule citations. " +
-      "Always use this tool to deliver your final response. Provide your full prose response " +
-      "in the 'prose' field, cite every food you recommend in 'foodRefs' with its catalog " +
-      "foodId, cite every applicable safety rule in 'ruleRefs', and — when you claim what " +
-      "authoritative guidance says — cite the evidence section it came from in 'citations' " +
-      "using only the section ids listed in the current evidence set.",
+      "Always use this tool to deliver your final response. Write every quantity in 'prose' " +
+      "as {{fact:f12}} or {{fact:f12|0}}. Facts you may cite are listed as " +
+      "[f12] 332.5 kcal (meal_logger: 2 eggs). Do not type those digits. " +
+      "Cite every food you recommend in 'foodRefs' with its catalog foodId, cite every " +
+      "applicable safety rule in 'ruleRefs', and — when you claim what authoritative " +
+      "guidance says — cite the evidence section it came from in 'citations' using only " +
+      "the section ids listed in the current evidence set.",
     parameters: {
       type: "object",
       properties: {
         prose: {
           type: "string",
           description:
-            "The full prose response to the user. Include all recommendations, " +
-            "explanations, and numeric facts here.",
+            "The full prose response. Write every quantity as {{fact:f12}} or {{fact:f12|0}}. " +
+            "Facts you may cite are listed as [f12] 332.5 kcal (meal_logger: 2 eggs). " +
+            "Do not type those digits yourself.",
         },
         foodRefs: {
           type: "array",

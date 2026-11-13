@@ -13,6 +13,7 @@ import type { ToolHandler, ToolSchema } from "@/harness/types";
 import type { PortionLookup } from "./portionLookup";
 import { createDelegateCache, normalizeBrief, type DelegateCache } from "./delegateCache";
 import { groundClaimNumbers } from "./citationFacts";
+import { formatFactLine } from "./factText";
 import { runSubagent, type ChildModelCall, type SubagentContext, type SubagentSpec } from "./runSubagent";
 
 const BUDGET = { maxSteps: 6, maxTokens: 8000 };
@@ -329,16 +330,25 @@ export interface DelegateBundle {
   readonly schemas: readonly ToolSchema[];
 }
 
-function pack(result: Awaited<ReturnType<typeof runSubagent>>, cached: boolean): HandlerOutcome {
+function pack(
+  result: Awaited<ReturnType<typeof runSubagent>>,
+  cached: boolean,
+  ledger: DelegateDeps["ctx"]["ledger"],
+): HandlerOutcome {
   const childModelCalls = JSON.parse(JSON.stringify(result.childModelCalls)) as JsonValue;
   if (result.status === "failed") {
     return ok({ status: "failed", reason: result.reason, childModelCalls });
   }
+  const facts = result.factIds.flatMap((id) => {
+    const fact = ledger.get(id);
+    return fact ? [formatFactLine(fact)] : [];
+  });
   return ok({
     status: "ok",
     artifactId: result.artifactId,
     summary: result.summary,
     factIds: [...result.factIds],
+    ...(facts.length > 0 ? { facts } : {}),
     childModelCalls,
     ...(cached ? { cached: true } : {}),
   });
@@ -364,7 +374,7 @@ async function dispatch<Artifact>(
     const stored = cache.recall(ran.result.artifactId);
     if (stored) deps.ctx.artifacts.put(stored);
   }
-  return pack(ran.result, ran.cached && ran.result.status === "ok");
+  return pack(ran.result, ran.cached && ran.result.status === "ok", deps.ctx.ledger);
 }
 
 export function createDelegateHandlers(deps: DelegateDeps): DelegateBundle {

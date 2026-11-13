@@ -85,7 +85,7 @@ describe("multi-agent orchestration", () => {
     expect(parent && parent.type === "model_call" ? parent.model : undefined).toBe("pro");
     expect(children.length).toBeGreaterThan(0);
     expect(children.every((event) => event.type === "model_call" && event.model === "flash" && event.parentSpanId === spanParent(parent))).toBe(true);
-    expect(events.every((event) => event.schema === "1.15.0")).toBe(true);
+    expect(events.every((event) => event.schema === "1.16.0")).toBe(true);
   });
 
   it("tells the user when an artifact never validates", async () => {

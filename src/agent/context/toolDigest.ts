@@ -45,7 +45,10 @@ export function delegateContextDigest(toolName: string, rendered: string): strin
     const factIds = Array.isArray(parsed.factIds)
       ? parsed.factIds.filter((id): id is string => typeof id === "string")
       : [];
-    return JSON.stringify({ summary, factIds });
+    const facts = Array.isArray(parsed.facts)
+      ? parsed.facts.filter((line): line is string => typeof line === "string")
+      : [];
+    return JSON.stringify({ summary, factIds, ...(facts.length > 0 ? { facts } : {}) });
   } catch {
     return rendered;
   }
