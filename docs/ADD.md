@@ -26,7 +26,11 @@ The profile-management API sits outside the seam by design. It is the one write 
 
 ### Loop
 
-Single agent. Hybrid control flow: ReAct for interactive decisions — ambiguity, clarification, write proposals — and catalog invocation for reads, where the model emits a template id plus parameters and the executor renders reviewed SQL. What Round 1 called CodeAct survives as this typed query catalog: the load-bearing property was always server-side computation landing derived numbers in observations (C2), never model-authored SQL.
+One orchestrator plus isolated-context subagents (`docs/adr/0009`). The loop is `@earendil-works/pi-agent-core`. The orchestrator holds the conversation, core memory, and today's summary. Heavy work goes to a fresh pi `Agent` with a typed brief and a typed artifact: `meal_logger`, `evidence_researcher`, `planner`. Subagents do not talk to each other. The orchestrator receives an artifact id, a summary, and fact ids. A simple question is answered directly.
+
+Hybrid control flow stays. Interactive decisions — ambiguity, clarification, write proposals, when to delegate — are the model's. Catalog invocation for reads is unchanged: the model emits a template id plus parameters and the executor renders reviewed SQL. What Round 1 called CodeAct survives as this typed query catalog: the load-bearing property was always server-side computation landing derived numbers in a fact ledger (C2), never model-authored SQL. Tool results register `{factId, value, unit, source, agent, spanId}`. The numeric gate checks that ledger.
+
+Gates sit on the pi hooks. `beforeToolCall` rejects unknown tools and keeps writes as proposals. `afterToolCall` normalizes the outcome and registers numbers. The output gate runs before release; a failed check is fed back, and an exhausted budget fails closed. Context is assembled in one place before each model request, in named sections with token budgets (`docs/adr/0009` decision 3).
 
 Step budget: eight. The deepest eval case — cross-domain drug-nutrient — needs three grounding calls plus composition; eight gives 2× headroom. Budget exhaustion emits a typed stop reason and the deterministic refusal template, never a silent truncation.
 
@@ -134,7 +138,7 @@ Prior art to follow: the CodeScorer's assertion style over trace events, the inj
 - **Token or sentence streaming** — mutually exclusive with retraction-safe gating; Phase 5 lookahead-buffer experiment, gated on latency telemetry.
 - **Multi-model routing and fallback provider** — the adapter port makes the swap cheap and deterministic gates make it safe; Phase 5, on availability breach.
 - **Episodic free-text memory** — no consumer, added injection surface; no phase until a concrete consumer exists.
-- **Photo input, Chinese cuisine coverage, on-device inference, multi-agent topology** — never; briefing non-goals, and on-device belongs to NutriMind.
+- **Photo input, Chinese cuisine coverage, on-device inference** — never; briefing non-goals, and on-device belongs to NutriMind. Multi-agent topology is in scope as the orchestrator plus isolated subagents in `docs/adr/0009`, not as an agent swarm.
 
 ## Phases
 

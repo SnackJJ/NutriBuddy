@@ -1,7 +1,21 @@
 # RFC 0020 — v2 生产级 agent：pi-agent-core、上下文引擎、分层记忆、多 agent 编排
 
-> 状态：**Active**（2026-11-13）。决策见 `docs/adr/0009`。分支：`v2/production-agent`。
-> 执行方：实现与测试由 Grok 完成；设计、验收由 Claude 负责。每个里程碑结束必须 **typecheck 0 错 + `npm test` 全绿（允许已知 flaky：`tests/local/ports.test.ts` 的 hook 超时）+ 一次提交**。
+> 状态：**Implemented**（2026-11-13）。决策见 `docs/adr/0009`。分支：`v2/production-agent`。
+> M1–M5 已落地。与原稿的差别列在文末「偏差」。
+
+## 偏差
+
+相对上面各节原稿，落地时改了这些：
+
+- 循环只保留 pi。`src/harness/loop.ts` 的 ReAct 体在 `archive/legacy-loop/`，`turn()` 不再切换 legacy。
+- 上下文在 `streamFn` 入口装配（`assembleContextV2`），没有走 pi 的 `transformContext`。顺序是稳定前缀、核心记忆、召回、今日、历史、本轮用户输入、本轮工具记录、notice。用户原文超预算时保留全文，并在该区段标 `overBudget`。
+- 记忆的 pending 行就是提案，不另造一张 meal 形的 proposal。确认把 `pending` 改成 `active`。迁移 0021 的触发器禁止直接插入 `active`；合法的状态变化只有 pending→active、pending→archived、active→archived。
+- Fact ledger 按工具结果登记 `{factId, value, unit, source, agent, spanId}`。数字闸在拿到 facts 时只对照这本账，编排者终稿和 planner artifact 都走这条。被闸拦住的那次 `log_meal` 会在下一次尝试开始时从账本去掉，避免旧提案给新答案提供数字。
+- 聊天路由把编排者设为 pro，子 agent 的 spec 是 flash。`runWithPi` 的默认档仍是 flash。配额的最坏成本仍按 flash 估，也还没把 delegate 工具的 schema 算进预估。
+- 多 agent 评测用例在 `orchestration` suite，不进 base，所以 base 的 `datasetHash` 还能和旧报告比较。
+- 第一张 meal artifact 提升成现有的 `write_proposal` 确认卡。其余提案用只读卡片。
+- OTel 的 SDK 和 OTLP exporter 只在设置了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时动态加载。钉死的组合是 `@opentelemetry/api@1.9.0`、`@opentelemetry/sdk-trace-base@2.8.0`、`@opentelemetry/exporter-trace-otlp-http@0.219.0`。更新的 exporter 要求 api 1.10，而 sdk-trace-base 2.12 的 peer 仍是 `<1.10`。
+- 测试里的内存 PGlite 从 vitest `globalSetup` 打好的 tarball 克隆（`dumpDataDir` / `loadDataDir`）。迁移重放测试显式 `openLocalDatabase({ fresh: true })`。`tests/local/ports.test.ts` 的 hook 超时因此不再靠加超时。
 
 ## 0. 工作规矩（所有里程碑通用）
 

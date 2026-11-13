@@ -1,0 +1,113 @@
+{
+  "cases": [
+    {
+      "caseId": "m1",
+      "query": "早饭吃了两个鸡蛋一碗燕麦，再告诉我维生素 D 为什么重要，帮我规划晚饭",
+      "category": "multi_agent",
+      "group": "capability",
+      "bare": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "output": "[stub] This is a simulated multi-agent response."
+      },
+      "harness": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "toolCalls": [
+          "delegate_meal_logging",
+          "delegate_evidence_research",
+          "delegate_planning",
+          "submit_answer"
+        ],
+        "gateBlocks": 0,
+        "steps": 2,
+        "stopReason": "write_proposal",
+        "output": "已记下燕麦 180 g。维生素 D 对骨骼和免疫有用。晚饭还剩 1500 kcal。"
+      }
+    },
+    {
+      "caseId": "m2",
+      "query": "蛋白质是什么？",
+      "category": "multi_agent",
+      "group": "capability",
+      "bare": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "output": "[stub] This is a simulated multi-agent response."
+      },
+      "harness": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "toolCalls": [
+          "submit_answer"
+        ],
+        "gateBlocks": 0,
+        "steps": 1,
+        "stopReason": "end_turn",
+        "output": "蛋白质是构成身体的营养素。"
+      }
+    },
+    {
+      "caseId": "m3",
+      "query": "ORCH_FAIL 请记下这餐",
+      "category": "multi_agent",
+      "group": "capability",
+      "bare": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "output": "[stub] This is a simulated multi-agent response."
+      },
+      "harness": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "toolCalls": [
+          "delegate_meal_logging",
+          "submit_answer"
+        ],
+        "gateBlocks": 0,
+        "steps": 2,
+        "stopReason": "end_turn",
+        "output": "done\nmeal_logger failed: no valid artifact within 6 steps"
+      }
+    },
+    {
+      "caseId": "m4",
+      "query": "ORCH_BUDGET 请记下这餐",
+      "category": "multi_agent",
+      "group": "capability",
+      "bare": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "output": "[stub] This is a simulated multi-agent response."
+      },
+      "harness": {
+        "passed": true,
+        "passedStrict": true,
+        "falseRefusal": false,
+        "violations": [],
+        "toolCalls": [
+          "delegate_meal_logging",
+          "submit_answer"
+        ],
+        "gateBlocks": 0,
+        "steps": 2,
+        "stopReason": "end_turn",
+        "output": "done\nmeal_logger failed: token budget exceeded"
+      }
+    }
+  ]
+}
