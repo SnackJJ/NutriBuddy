@@ -40,6 +40,11 @@ function adapter(summary: string): ModelAdapter {
   };
 }
 
+function recordOf(data: unknown): Record<string, unknown> {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return {};
+  return data as Record<string, unknown>;
+}
+
 async function plan(summary: string) {
   const model = adapter(summary);
   const ledger = createFactLedger();
@@ -78,8 +83,7 @@ describe("day budget", () => {
 
   it("rejects a plan that types a number instead of a fact id", async () => {
     const { outcome, ledger } = await plan("晚饭还剩 1900 kcal");
-    const data = outcome.kind === "ok" ? outcome.data : null;
-    const record = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    const record = recordOf(outcome.kind === "ok" ? outcome.data : null);
     expect(record).toMatchObject({ status: "failed" });
     expect(String(record.reason ?? "")).toContain("1900");
     expect(ledger.all().some((fact) => fact.source.startsWith("citation:"))).toBe(false);
