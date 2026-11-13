@@ -34,7 +34,7 @@ import type { CuratorTurn } from "@/agent/memory/curator";
 import { CHAT_TOOL_SCHEMAS } from "../chatTools";
 import type { HostPorts } from "../ports";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
-import { createDelegateHandlers, DELEGATE_TOOL_SCHEMAS } from "@/agent/orchestration/delegates";
+import type { DelegateDeps } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
 import { readOrchestratorConfig } from "@/agent/runtime/orchestratorConfig";
 import { todayDateString } from "@/lib/todayTotals";
@@ -387,9 +387,10 @@ export async function chat(
 
   const ledger = turnInput.tag === "utterance" ? createFactLedger() : undefined;
   const artifacts = turnInput.tag === "utterance" ? createArtifactStore() : undefined;
+  let delegateDeps: DelegateDeps | undefined;
   if (turnInput.tag === "utterance" && tools && ledger && artifacts && queryRunner) {
     const runner = queryRunner;
-    const delegates = createDelegateHandlers({
+    delegateDeps = {
       ctx: {
         adapter,
         ledger,
@@ -400,9 +401,7 @@ export async function chat(
       portionLookup: scoped.portionLookup,
       logMeal: tools.get("log_meal"),
       queryCatalog: tools.get("query_catalog"),
-      searchEvidence: scoped.searchEvidence
-        ? (query) => scoped.searchEvidence!(query)
-        : undefined,
+      searchEvidence: scoped.searchEvidence ? (query) => scoped.searchEvidence!(query) : undefined,
       citationRegistry: loaded?.registry,
       evidenceSet: loaded?.evidence.evidenceSet,
       readToday: async () => {
@@ -422,8 +421,7 @@ export async function chat(
         const profile = await scoped.readProfile(session.userId);
         return { kcalTarget: profile?.kcalTarget ?? null };
       },
-    });
-    tools = new Map([...tools, ...delegates.tools]);
+    };
   }
 
   const orchestrator = turnInput.tag === "utterance" ? readOrchestratorConfig(process.env) : undefined;
@@ -449,7 +447,6 @@ export async function chat(
       ? [
           ...CHAT_TOOL_SCHEMAS,
           ...(memoryStore && turnInput.tag === "utterance" ? MEMORY_TOOL_SCHEMAS : []),
-          ...(ledger ? DELEGATE_TOOL_SCHEMAS : []),
         ]
       : undefined,
     ...(orchestrator
@@ -460,6 +457,7 @@ export async function chat(
           spanId: turnId,
           ledger,
           artifacts,
+          delegateDeps,
         }
       : {}),
     coreMemory,

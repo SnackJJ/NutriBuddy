@@ -81,7 +81,9 @@ export function createOrchestrationAdapter(): ModelAdapter {
       if (system.includes("You are the meal_logger")) return mealLogger(blob, joined);
       if (system.includes("You are the evidence_researcher")) return evidenceResearcher(joined);
       if (system.includes("You are the planner")) return planner(joined);
-      return orchestrator(blob, joined);
+      const names = new Set((request.tools ?? []).map((tool) => tool.function.name));
+      if (names.has("plan_turn")) return routePlan(blob);
+      return composeAnswer(blob);
     },
   };
 }
@@ -172,28 +174,42 @@ function planner(joined: string): ModelResponse {
   });
 }
 
-function orchestrator(blob: string, joined: string): ModelResponse {
-  const unanswered = joined.length === 0;
-  if (blob.includes(COMPOUND_QUERY) && unanswered) {
+function routePlan(blob: string): ModelResponse {
+  if (blob.includes(COMPOUND_QUERY)) {
     return reply({
       toolCalls: [
-        call("delegate_meal_logging", { task: "记下两个鸡蛋和一碗燕麦" }),
-        call("delegate_evidence_research", { task: "维生素 D 为什么重要" }),
-        call("delegate_planning", { task: "规划晚饭", dependsOn: ["meal_logger"] }),
+        call("plan_turn", {
+          mode: "delegate",
+          delegates: [
+            { agent: "meal_logger", brief: "记下两个鸡蛋和一碗燕麦" },
+            { agent: "evidence_researcher", brief: "维生素 D 为什么重要" },
+            { agent: "planner", brief: "规划晚饭", dependsOn: ["meal_logger"] },
+          ],
+        }),
       ],
     });
   }
-  if ((blob.includes(FAIL_QUERY) || blob.includes(BUDGET_QUERY)) && unanswered) {
-    const task = blob.includes(BUDGET_QUERY) ? BUDGET_QUERY : FAIL_QUERY;
-    return reply({ toolCalls: [call("delegate_meal_logging", { task })] });
+  if (blob.includes(FAIL_QUERY) || blob.includes(BUDGET_QUERY)) {
+    return reply({
+      toolCalls: [
+        call("plan_turn", {
+          mode: "delegate",
+          delegates: [{ agent: "meal_logger", brief: blob.includes(BUDGET_QUERY) ? BUDGET_QUERY : FAIL_QUERY }],
+        }),
+      ],
+    });
   }
+  return reply({ toolCalls: [call("plan_turn", { mode: "direct" })] });
+}
+
+function composeAnswer(blob: string): ModelResponse {
   if (blob.includes(FAIL_QUERY) || blob.includes(BUDGET_QUERY)) {
     return reply({
       stop: true,
       toolCalls: [call("submit_answer", { prose: "done", foodRefs: [], ruleRefs: [] })],
     });
   }
-  if (blob.includes(SIMPLE_QUERY) || !blob.includes(COMPOUND_QUERY)) {
+  if (!blob.includes(COMPOUND_QUERY)) {
     return reply({
       stop: true,
       toolCalls: [
@@ -205,8 +221,12 @@ function orchestrator(blob: string, joined: string): ModelResponse {
       ],
     });
   }
-  const grams = /(\d+(?:\.\d+)?) g/.exec(joined)?.[1] ?? "";
-  const kcal = /(\d+(?:\.\d+)?) kcal/.exec(joined)?.[1] ?? "";
+  const grounded = blob.split("Artifacts:").slice(1).join("Artifacts:");
+  const grams = /(\d+(?:\.\d+)?) g/.exec(grounded)?.[1] ?? "";
+  const factId = /\{\{fact:(f\d+)/.exec(grounded)?.[1];
+  const facts = blob.split("Available facts:")[1] ?? "";
+  const factLine = factId ? facts.split("\n").find((line) => line.startsWith(`[${factId}]`)) : undefined;
+  const kcal = /(\d+(?:\.\d+)?) kcal/.exec(factLine ?? "")?.[1] ?? "";
   return reply({
     stop: true,
     toolCalls: [
@@ -232,6 +252,7 @@ export function createOrchestrationFixture(adapter: ModelAdapter, parentSpanId =
   readonly portions: number[];
   readonly ledger: ReturnType<typeof createFactLedger>;
   readonly artifacts: ReturnType<typeof createArtifactStore>;
+  readonly deps: DelegateDeps;
 } {
   const ledger = createFactLedger();
   const artifacts = createArtifactStore();
@@ -270,7 +291,7 @@ export function createOrchestrationFixture(adapter: ModelAdapter, parentSpanId =
     readTarget: async () => ({ kcalTarget: 1900 }),
   };
   const built = createDelegateHandlers(deps);
-  return { tools: built.tools, schemas: built.schemas, portions, ledger, artifacts };
+  return { tools: built.tools, schemas: built.schemas, portions, ledger, artifacts, deps };
 }
 
 export function costByAgent(events: readonly AnyTurnEvent[]): Record<string, number> | undefined {
@@ -307,6 +328,7 @@ export async function runOrchestrationEval(
           spanId: `span-${evalCase.id}`,
           ledger: fixture.ledger,
           artifacts: fixture.artifacts,
+          delegateDeps: fixture.deps,
           evidenceSet: { sourceVersion: "test", sectionIds: [EVIDENCE_SECTION.sectionId] },
           citationRegistry: registry,
         },

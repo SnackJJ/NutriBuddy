@@ -248,6 +248,8 @@ export function assembleChatTurnPorts(
         | "parentSpanId"
         | "ledger"
         | "artifacts"
+        | "delegateDeps"
+        | "thinking"
       >
     >,
 ): TurnAssemblyResult {
@@ -289,11 +291,13 @@ export function assembleChatTurnPorts(
     memoryIds: input.memoryIds,
     layeredMemory: input.layeredMemory,
     tier: input.tier,
+    thinking: input.thinking,
     agent: input.agent,
     spanId: input.spanId,
     parentSpanId: input.parentSpanId,
     ledger: input.ledger,
     artifacts: input.artifacts,
+    delegateDeps: input.delegateDeps,
     crashReply: input.crashReply,
     requireTools: input.requireTools,
   });

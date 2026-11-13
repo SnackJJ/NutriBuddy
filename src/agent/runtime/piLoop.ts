@@ -541,6 +541,7 @@ export async function* runWithPi(
           thinking,
           messages,
           tools: toolSchemas,
+          ...(input.toolChoice ? { toolChoice: input.toolChoice } : {}),
         });
       } catch (err) {
         const error = err instanceof Error ? err : new Error(String(err));

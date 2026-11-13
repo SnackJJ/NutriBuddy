@@ -101,6 +101,64 @@ function frame(frames: readonly Frame[], type: string): Frame | undefined {
   return frames.find((candidate) => candidate.type === type);
 }
 
+/** Routes a meal log through meal_logger, then submits. Counts every generate. */
+function loggingAdapter(): { adapter: ModelAdapter; calls: () => number } {
+  let index = 0;
+  return {
+    calls: () => index,
+    adapter: {
+      async generate(request) {
+        index += 1;
+        const system = request.messages
+          .filter((message) => message.role === "system")
+          .map((message) => message.content)
+          .join("\n");
+        const tools = request.messages
+          .filter((message) => message.role === "tool")
+          .map((message) => message.content)
+          .join("\n");
+        const names = new Set((request.tools ?? []).map((tool) => tool.function.name));
+        const tool = (name: string, args: Record<string, unknown>): ModelResponse => ({
+          content: "",
+          stop: false,
+          toolCalls: [{ id: name, name, args }],
+        });
+        if (names.has("plan_turn")) {
+          return tool("plan_turn", {
+            mode: "delegate",
+            delegates: [{ agent: "meal_logger", brief: "log 200g chicken breast for lunch" }],
+          });
+        }
+        if (system.includes("You are the meal_logger")) {
+          if (!tools.includes("proposal_id")) {
+            return tool("log_meal", { food_name: "chicken breast", portion_g: 200, meal_type: "lunch" });
+          }
+          const proposalId = /"proposal_id":"([^"]+)"/.exec(tools)?.[1] ?? "p";
+          const grams = /"factId":"(f\d+)","value":200,"unit":"g"/.exec(tools)?.[1];
+          return tool("return_artifact", {
+            summary: "chicken breast 200 g",
+            uncertainties: [],
+            proposals: [
+              {
+                proposalId,
+                foodName: "chicken breast",
+                portionG: 200,
+                mealType: "lunch",
+                factIds: grams ? [grams] : [],
+              },
+            ],
+          });
+        }
+        return tool("submit_answer", {
+          prose: "Logged chicken breast.",
+          foodRefs: [],
+          ruleRefs: [],
+        });
+      },
+    },
+  };
+}
+
 /** A model adapter that replays `responses` in order and rejects extra calls. */
 function scriptedAdapter(responses: readonly ModelResponse[]): {
   adapter: ModelAdapter;
@@ -141,24 +199,7 @@ async function traceEvents(turnId: string): Promise<AnyTurnEvent[]> {
 
 describe("chat route on the local host", () => {
   it("commits a confirmed proposal into the local meal ledger, end to end", async () => {
-    const { adapter, calls } = scriptedAdapter([
-      {
-        content: "Let me put that together for you.",
-        stop: false,
-        toolCalls: [
-          {
-            id: "call-1",
-            name: "log_meal",
-            args: {
-              food_name: "chicken breast",
-              portion_g: 200,
-              meal_type: "lunch",
-            },
-          },
-        ],
-      },
-      { content: "That is ready to log.", stop: true },
-    ]);
+    const { adapter, calls } = loggingAdapter();
     const ports = portsFor({ createModelAdapter: () => adapter });
 
     // ── utterance: the proposal-only write path ──────────────────────────
@@ -388,8 +429,12 @@ describe("retrieval without an embedder", () => {
   it("reports unavailable provenance and still completes the turn", async () => {
     const { adapter } = scriptedAdapter([
       {
-        content:
-          "Vitamin D is important for calcium absorption and bone health.",
+        content: "",
+        stop: false,
+        toolCalls: [{ id: "plan", name: "plan_turn", args: { mode: "direct" } }],
+      },
+      {
+        content: "Vitamin D is important for calcium absorption and bone health.",
         stop: true,
       },
     ]);

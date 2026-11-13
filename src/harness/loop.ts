@@ -66,6 +66,8 @@ export interface RunTurnInput {
   readonly tools?: ReadonlyMap<string, ToolHandler>;
   /** Native function-calling tool schemas sent to the model API (issue #41). */
   readonly toolSchemas?: readonly ToolSchema[];
+  /** Forces a tool when the provider honors `tool_choice`. */
+  readonly toolChoice?: import("./types").ToolChoice;
   /** Pre/post-gate：用户安全上下文（过敏 + 用药）。缺省时不启用 gate。 */
   readonly userContext?: UserContext;
   /** Pre/post-gate：药物-营养素相互作用数据源。userContext 存在时需传入。 */

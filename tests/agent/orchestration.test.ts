@@ -29,6 +29,7 @@ async function run(query: string) {
         spanId,
         ledger: fixture.ledger,
         artifacts: fixture.artifacts,
+        delegateDeps: fixture.deps,
         evidenceSet: { sourceVersion: "test", sectionIds: ["ods-vitamind"] },
         citationRegistry: {
           async entries() {

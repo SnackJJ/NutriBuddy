@@ -24,6 +24,7 @@ describe("artifact cards", () => {
           spanId: "ui-artifacts",
           ledger: fixture.ledger,
           artifacts: fixture.artifacts,
+          delegateDeps: fixture.deps,
         },
       ),
     );

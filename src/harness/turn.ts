@@ -11,6 +11,9 @@ import type {
   ModelTier,
   ModelUsage,
   TerminalResult,
+  ToolChoice,
+  ToolHandler,
+  ToolSchema,
   TypedOutput,
   WriteProposalData,
 } from "./types";
@@ -18,6 +21,9 @@ import type { TraceEvent } from "./tracer";
 import { checkNumericProvenance } from "./numericProvenanceGate";
 import { exportGenAiTrace, genAiExportEnabled } from "../agent/telemetry/otel";
 import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "../agent/orchestration/artifacts";
+import type { DelegateDeps } from "../agent/orchestration/delegates";
+import { executePlan } from "../agent/orchestration/executePlan";
+import { routeTurn } from "../agent/orchestration/planTurn";
 import { registerObservationFacts } from "../agent/orchestration/facts";
 import {
   blankRenderedSpans,
@@ -227,6 +233,11 @@ export interface TurnPorts extends Omit<RunTurnInput, "userInput"> {
   readonly ledger?: FactLedger;
   /** Artifacts returned by subagents. Cleared at the start of each attempt. */
   readonly artifacts?: ArtifactStore;
+  /**
+   * When set, the orchestrator routes once, runs the plan with no model, then
+   * composes. A gate rewrite does not route or delegate again.
+   */
+  readonly delegateDeps?: DelegateDeps;
 }
 
 /**
@@ -728,6 +739,29 @@ function createToolGateVerdict(outcome: ToolOutcome): GateVerdictEventDetails {
  *  All checks — lexical backstop, numeric provenance, advisory structure —
  *  share one regenerate budget. */
 const MAX_OUTPUT_GATE_RETRIES = 2;
+const SUBMIT_CHOICE: ToolChoice = { type: "function", function: { name: "submit_answer" } };
+const DIRECT_READ_TOOLS = new Set(["query_catalog", "recall_memory", "submit_answer"]);
+
+function composeQuestion(question: string, artifacts: ArtifactStore, ledger: FactLedger): string {
+  const summaries = artifacts.list().map((artifact) => `${artifact.agent}: ${artifact.summary}`).join("\n") || "(none)";
+  const facts = ledger.all().map(formatFactLine).join("\n") || "(none)";
+  return `Question:\n${question}\n\nArtifacts:\n${summaries}\n\nAvailable facts:\n${facts}`;
+}
+
+function readToolSet(
+  tools: ReadonlyMap<string, ToolHandler> | undefined,
+  schemas: readonly ToolSchema[] | undefined,
+): { readonly tools: Map<string, ToolHandler>; readonly schemas: ToolSchema[] } {
+  const next = new Map<string, ToolHandler>();
+  for (const [name, handler] of tools ?? []) {
+    if (DIRECT_READ_TOOLS.has(name) && name !== "submit_answer") next.set(name, handler);
+  }
+  const listed = [...(schemas ?? [])].filter(
+    (schema) => DIRECT_READ_TOOLS.has(schema.function.name) && schema.function.name !== "submit_answer",
+  );
+  listed.push(SUBMIT_ANSWER_SCHEMA);
+  return { tools: next, schemas: listed };
+}
 const OUTPUT_ENTITY_CHECK = "output_entity_check";
 const OUTPUT_LEXICAL_BACKSTOP_CHECK = "output_lexical_backstop";
 const OUTPUT_NUMERIC_PROVENANCE_CHECK = "output_numeric_provenance";
@@ -1379,6 +1413,74 @@ async function* runUtteranceTurn(
   let outputGateFailReasons: readonly string[] = [];
   let proposalFactIds: string[] = [];
   let answerForRetry = "";
+  let composeUserInput = input.content;
+  let composeHistory: readonly ChatMessage[] | undefined = ports.history;
+  let composeTools = ports.tools;
+  let composeSchemas = ports.toolSchemas;
+  let composeMaxSteps = ports.maxSteps;
+  let composeToolChoice: ToolChoice | undefined;
+  let composeThinking = ports.thinking;
+  let composeRetrieved = ports.retrievedEvidence;
+  const executedFailures: string[] = [];
+
+  if (ports.delegateDeps) {
+    const thinking = ports.thinking ?? false;
+    const routed = await routeTurn({
+      adapter: ports.adapter,
+      question: input.content,
+      tier: ports.tier ?? "flash",
+      thinking,
+    });
+    for (const [index, call] of routed.calls.entries()) {
+      yield {
+        ...nextMetadata(),
+        type: "model_call",
+        step: index,
+        model: call.model,
+        thinking: call.thinking,
+        latencyMs: call.latencyMs,
+        ...(call.usage ? { usage: call.usage } : {}),
+        ...(typeof call.costUsd === "number" ? { costUsd: call.costUsd } : {}),
+      };
+    }
+    composeThinking = thinking;
+    if (routed.plan.mode === "delegate") {
+      for await (const agentEvent of executePlan(routed.plan.delegates, ports.delegateDeps)) {
+        yield createTurnStepEvent(agentEvent, nextMetadata);
+        if (agentEvent.type !== "observe" || !agentEvent.toolOutcome) continue;
+        yield createGateVerdictEvent(createToolGateVerdict(agentEvent.toolOutcome), nextMetadata);
+        if (agentEvent.toolOutcome.kind !== "ok" || !agentEvent.toolOutcome.name.startsWith("delegate_")) continue;
+        for (const call of readChildModelCalls(agentEvent.toolOutcome.data)) {
+          yield {
+            ...nextMetadata(),
+            type: "model_call",
+            step: agentEvent.step,
+            model: call.model,
+            thinking: call.thinking,
+            latencyMs: call.latencyMs,
+            ...(call.usage ? { usage: call.usage } : {}),
+            ...(typeof call.costUsd === "number" ? { costUsd: call.costUsd } : {}),
+            agent: call.agent,
+            spanId: call.spanId,
+            parentSpanId: call.parentSpanId,
+          };
+        }
+        const reason = readDelegateFailure(agentEvent.toolOutcome.data);
+        if (reason) executedFailures.push(reason);
+      }
+      composeUserInput = composeQuestion(input.content, artifacts, ledger);
+      composeHistory = [];
+      composeTools = new Map();
+      composeSchemas = [SUBMIT_ANSWER_SCHEMA];
+      composeMaxSteps = 1;
+      composeToolChoice = SUBMIT_CHOICE;
+      composeRetrieved = undefined;
+    } else {
+      const read = readToolSet(ports.tools, ports.toolSchemas);
+      composeTools = read.tools;
+      composeSchemas = read.schemas;
+    }
+  }
 
   for (let attempt = 0; attempt <= MAX_OUTPUT_GATE_RETRIES; attempt++) {
     // RFC 0004: do not leak resolver miss from a blocked attempt into a later retry.
@@ -1397,7 +1499,7 @@ async function* runUtteranceTurn(
     artifacts.clear();
     for (const artifact of carriedArtifacts) artifacts.put(artifact);
 
-    const history: ChatMessage[] = [...(ports.history ?? [])];
+    const history: ChatMessage[] = [...(composeHistory ?? [])];
 
     // On retry, inject the blocked response and combined feedback as history
     if (attempt > 0 && answerForRetry.length > 0) {
@@ -1415,15 +1517,29 @@ async function* runUtteranceTurn(
     }
 
     const runInput = createRunTurnInput(input, ports, inputDirective);
+    const composed: RunTurnInput = {
+      ...runInput,
+      userInput: composeUserInput,
+      tools: composeTools,
+      toolSchemas: composeSchemas,
+      ...(composeMaxSteps !== undefined ? { maxSteps: composeMaxSteps } : {}),
+      ...(composeToolChoice ? { toolChoice: composeToolChoice } : {}),
+      ...(ports.delegateDeps ? { thinking: composeThinking } : {}),
+      retrievedEvidence: composeRetrieved,
+      toolExecution: [...(composeTools?.keys() ?? [])].some((name) => name.startsWith("delegate_"))
+        ? "parallel"
+        : "sequential",
+    };
     const gen = runWithPi(
       attempt === 0
-        ? { ...runInput, history }
+        ? { ...composed, history }
         : {
-            ...runInput,
+            ...composed,
             history,
             tools: new Map(),
             toolSchemas: [SUBMIT_ANSWER_SCHEMA],
             toolExecution: "sequential",
+            ...(ports.delegateDeps ? { toolChoice: SUBMIT_CHOICE, maxSteps: 1 } : {}),
           },
     );
 
@@ -1682,11 +1798,16 @@ async function* runUtteranceTurn(
     break;
   }
 
-  const finished = attachArtifacts(quoteFailedDelegates(result!, failedReasons), artifacts.list());
+  const finished = attachArtifacts(
+    quoteFailedDelegates(result!, [...executedFailures, ...failedReasons]),
+    artifacts.list(),
+  );
   const clock = ports.clock ?? (() => new Date());
   return {
     result: finished,
-    writeProposal: lastWriteProposalData ?? mealProposalFromArtifacts(artifacts.list(), clock().toISOString()),
+    writeProposal:
+      lastWriteProposalData ??
+      mealProposalFromArtifacts(artifacts.list(), clock().toISOString(), ledger.all()),
     resolverMiss: lastResolverMiss,
   };
 }
@@ -1772,6 +1893,7 @@ function parseLooseUsage(value: unknown): ModelUsage | undefined {
 function mealProposalFromArtifacts(
   artifacts: readonly StoredArtifact[],
   createdAt: string,
+  facts: readonly Fact[] = [],
 ): WriteProposalData | undefined {
   for (const artifact of artifacts) {
     if (!isRecord(artifact.payload) || artifact.payload.kind !== "meal_proposal") continue;
@@ -1781,12 +1903,18 @@ function mealProposalFromArtifacts(
     if (!first) continue;
     if (typeof first.proposalId !== "string" || typeof first.foodName !== "string") continue;
     if (typeof first.portionG !== "number") continue;
+    const logged = (column: string) =>
+      facts.find((fact) => fact.column === column && fact.source.startsWith("log_meal"))?.value;
     return {
       proposalId: first.proposalId,
       foodName: first.foodName,
       portionG: first.portionG,
       mealType: typeof first.mealType === "string" ? first.mealType : "breakfast",
       nutritionSource: "catalog",
+      ...(logged("kcal") !== undefined ? { kcal: logged("kcal") } : {}),
+      ...(logged("protein_g") !== undefined ? { proteinG: logged("protein_g") } : {}),
+      ...(logged("fat_g") !== undefined ? { fatG: logged("fat_g") } : {}),
+      ...(logged("carbs_g") !== undefined ? { carbsG: logged("carbs_g") } : {}),
       createdAt,
     };
   }

@@ -92,6 +92,7 @@ export interface CreateTurnAssemblyInput {
   readonly parentSpanId?: string;
   readonly ledger?: import("../agent/orchestration/ledger").FactLedger;
   readonly artifacts?: import("../agent/orchestration/artifacts").ArtifactStore;
+  readonly delegateDeps?: import("../agent/orchestration/delegates").DelegateDeps;
   /**
    * When true (default for utterance with tools intent), require tools + toolSchemas
    * together. Anonymous utterance without tools is allowed.
@@ -215,6 +216,7 @@ export function createTurnAssembly(
     parentSpanId: input.parentSpanId,
     ledger: input.ledger,
     artifacts: input.artifacts,
+    delegateDeps: input.delegateDeps,
   };
 
   // Double-check confirm resolution matches RFC 0001 ConfirmPorts
