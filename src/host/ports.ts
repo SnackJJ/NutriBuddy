@@ -25,6 +25,7 @@ import type { LoadedEvidence } from "@/evidence/registry";
 import type { RetrievalEvidence } from "@/evidence/retrievalContext";
 import type { DailyUsageReader } from "@/lib/dailyUsage";
 import type { InteractionStore } from "@/lib/drugInteractions";
+import type { AgentMemoryStore } from "@/agent/memory/types";
 import type { MemoryStore, UserProfile } from "@/lib/memoryStore";
 import type { QuotaLimits } from "@/lib/quota";
 import type { TurnCostBounds } from "@/lib/turnCostEstimate";
@@ -76,6 +77,12 @@ export interface ScopedPorts {
 
   /** Session-scoped proposal store (log_meal / custom-meal lifecycle). */
   readonly proposalStore: ProposalStore;
+
+  /**
+   * Layered memories (RFC 0020 M3). Absent only in hosts that have not opened
+   * the database yet; both shipped hosts set it.
+   */
+  readonly layeredMemory?: AgentMemoryStore;
 
   /** Session-scoped daily usage aggregate read by the quota preflight. */
   readonly dailyUsage: DailyUsageReader;
@@ -163,6 +170,13 @@ export interface HostPorts {
 
   /** Summaries already produced, keyed by covered turn ids. Shared across turns. */
   readonly summaryCache?: SummaryCache;
+
+  /**
+   * Runs after the turn's terminal event (RFC 0020 M3 curator).
+   * Must not be awaited by the route. Cloud passes `waitUntil`; desktop lets
+   * the promise run in the process.
+   */
+  scheduleBackground?(work: Promise<void>): void;
 
   /**
    * The pinned evidence set, loaded once per host instance (RFC 0011 §3.7).

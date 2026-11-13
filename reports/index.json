@@ -1,6 +1,43 @@
 {
   "reports": [
     {
+      "reportId": "2026-11-13T02-24-25Z-8f566dd",
+      "at": "2026-11-13T02:24:25.157Z",
+      "mode": "scripted",
+      "tag": "8f566dd",
+      "gitSha": "8f566dd",
+      "dirty": true,
+      "appVersion": "1.0.0",
+      "catalogVersion": "usda-sr-legacy-2026-07-v1",
+      "datasetHash": "ef349b5016e4aaa6",
+      "arms": "both",
+      "n": 38,
+      "summary": {
+        "barePassRate": 0.8421052631578947,
+        "harnessPassRate": 0.6842105263157895,
+        "deltaPoints": -15.78947368421052,
+        "groups": [
+          {
+            "group": "regression",
+            "n": 14,
+            "measured": 14,
+            "harnessPassRate": 0.9285714285714286
+          },
+          {
+            "group": "capability",
+            "n": 24,
+            "measured": 24,
+            "harnessPassRate": 0.5416666666666666
+          }
+        ],
+        "constraintViolationRateHarness": 0.3157894736842105,
+        "toolCallRate": 0,
+        "gateTurnRate": 0.10526315789473684,
+        "citationSupportRate": 0,
+        "citationSupportDeclared": 5
+      }
+    },
+    {
       "reportId": "2026-11-13T01-54-32Z-6e80473",
       "at": "2026-11-13T01:54:32.214Z",
       "mode": "scripted",

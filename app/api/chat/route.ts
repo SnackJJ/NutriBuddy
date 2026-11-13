@@ -16,5 +16,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request): Promise<Response> {
-  return chat(request, cloudPorts, { keepAlive: waitUntil });
+  return chat(
+    request,
+    {
+      ...cloudPorts,
+      scheduleBackground: (work) => {
+        waitUntil(work);
+      },
+    },
+    { keepAlive: waitUntil },
+  );
 }

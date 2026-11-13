@@ -5,7 +5,7 @@
 //
 // Startup order (normal launch):
 //   1. D9 gate — no stored model key → setup window, nothing else.
-//   2. D10c composition root — open the local PGlite database (17 migrations on
+//   2. D10c composition root — open the local PGlite database (19 migrations on
 //      first run), build the local HostPorts with a DeepSeek adapter closing over
 //      the stored provider/key, inject them into the protocol router.
 //   3. Show the main window. A splash window is visible while the database opens

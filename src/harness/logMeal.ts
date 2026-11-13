@@ -121,7 +121,10 @@ export interface ProposalStore {
    * row. Ownership and status checks are inside this call (RPC / critical
    * section) — callers must not pre-check ownership.
    */
-  commitProposalAndInsertMeal(proposalId: string): Promise<CommitResult>;
+  commitProposalAndInsertMeal(
+    proposalId: string,
+    edit?: { readonly portionG: number; readonly alias?: string },
+  ): Promise<CommitResult>;
   /**
    * Transition a proposed proposal to voided. Same ownership collapse as
    * commit: missing / wrong-owner / non-proposed → not_committable.

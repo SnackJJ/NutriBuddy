@@ -33,6 +33,9 @@ export interface ProposalConfirmChatBody {
   readonly proposalId: string;
   readonly confirmed: boolean;
   readonly feedback?: string;
+  readonly kind?: "meal" | "memory";
+  readonly portionG?: number;
+  readonly portionAlias?: string;
 }
 
 export interface CandidateLogChatBody {
@@ -77,7 +80,33 @@ function parseProposalConfirmBody(body: Record<string, unknown>): TurnInput {
     );
   }
 
-  return { tag: "proposal_confirm", proposalId, confirmed, feedback };
+  const kind = body.kind;
+  if (kind !== undefined && kind !== "meal" && kind !== "memory") {
+    throw new Error("kind must be meal or memory for proposal_confirm turns");
+  }
+
+  const portionG = body.portionG;
+  if (
+    portionG !== undefined &&
+    (typeof portionG !== "number" || !Number.isFinite(portionG) || portionG <= 0)
+  ) {
+    throw new Error("portionG must be a positive number when provided");
+  }
+
+  const portionAlias = body.portionAlias;
+  if (portionAlias !== undefined && typeof portionAlias !== "string") {
+    throw new Error("portionAlias must be a string when provided");
+  }
+
+  return {
+    tag: "proposal_confirm",
+    proposalId,
+    confirmed,
+    feedback,
+    ...(kind ? { kind } : {}),
+    ...(typeof portionG === "number" ? { portionG } : {}),
+    ...(typeof portionAlias === "string" ? { portionAlias } : {}),
+  };
 }
 
 function parseUtteranceBody(body: Record<string, unknown>): TurnInput {
@@ -176,6 +205,9 @@ export interface BuildChatTurnPortsInput {
   readonly summarizer?: Summarizer;
   readonly summaryCache?: SummaryCache;
   readonly contextBudget?: ContextBudget;
+  readonly coreMemory?: string;
+  readonly recalledMemory?: string;
+  readonly memoryIds?: readonly string[];
 }
 
 /**
@@ -209,6 +241,7 @@ export function assembleChatTurnPorts(
         | "trace"
         | "crashReply"
         | "requireTools"
+        | "layeredMemory"
       >
     >,
 ): TurnAssemblyResult {
@@ -245,6 +278,10 @@ export function assembleChatTurnPorts(
     summarizer: input.summarizer,
     summaryCache: input.summaryCache,
     contextBudget: input.contextBudget,
+    coreMemory: input.coreMemory,
+    recalledMemory: input.recalledMemory,
+    memoryIds: input.memoryIds,
+    layeredMemory: input.layeredMemory,
     crashReply: input.crashReply,
     requireTools: input.requireTools,
   });

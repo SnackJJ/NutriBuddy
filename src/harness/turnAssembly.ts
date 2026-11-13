@@ -85,6 +85,8 @@ export interface CreateTurnAssemblyInput {
   readonly coreMemory?: string;
   readonly recalledMemory?: string;
   readonly todayState?: string;
+  readonly memoryIds?: readonly string[];
+  readonly layeredMemory?: import("./turn").MemoryConfirmPort;
   /**
    * When true (default for utterance with tools intent), require tools + toolSchemas
    * together. Anonymous utterance without tools is allowed.
@@ -201,6 +203,8 @@ export function createTurnAssembly(
     coreMemory: input.coreMemory,
     recalledMemory: input.recalledMemory,
     todayState: input.todayState,
+    memoryIds: input.memoryIds,
+    layeredMemory: input.layeredMemory,
   };
 
   // Double-check confirm resolution matches RFC 0001 ConfirmPorts

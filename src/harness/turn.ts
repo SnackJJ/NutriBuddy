@@ -58,6 +58,9 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
 /**
  * Bump minor for compatible additions, major for breaking event-shape changes.
  *
+ * 1.14.0 adds optional `memoryIds` on `context_assembled` (RFC 0020 M3): the
+ * memories that were placed in the recalled section. Absent when none were.
+ *
  * 1.13.0 adds optional `overBudget` on `context_assembled` sections. A section
  * that is kept whole past its budget says so instead of being cut.
  *
@@ -76,7 +79,7 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
  * events stays correct — which is the point of the minor bump and the reason the
  * new fields land *before* the assertions that use them.
  */
-export const SCHEMA_VERSION = "1.13.0";
+export const SCHEMA_VERSION = "1.14.0";
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CONFIRM_PORTS_INCOMPLETE = "confirm_ports_incomplete";
 
@@ -95,6 +98,15 @@ export interface ProposalConfirmInput {
   readonly proposalId: string;
   readonly confirmed: boolean;
   readonly feedback?: string;
+  /**
+   * `meal` (default) commits a meal proposal. `memory` confirms or rejects
+   * a pending memory row through the same short-circuit.
+   */
+  readonly kind?: "meal" | "memory";
+  /** User-edited grams. The commit function writes a portion alias when this differs. */
+  readonly portionG?: number;
+  /** The user's word for that portion ("一碗"). */
+  readonly portionAlias?: string;
 }
 
 /** Deterministic log from a resolver candidate pick (RFC 0004 §6.1). No model. */
@@ -113,11 +125,18 @@ type Clock = () => Date;
  * Required: proposalStore + sessionUserId only.
  * mealLogStore is NOT on this port — writes go only through proposalStore RPCs.
  */
+/** The confirm half of a layered memory store (RFC 0020 M3). */
+export interface MemoryConfirmPort {
+  confirm(id: string): Promise<{ readonly id: string } | undefined>;
+  reject(id: string): Promise<{ readonly id: string } | undefined>;
+}
+
 export interface ConfirmPorts {
   readonly kind: "confirm";
   readonly proposalStore: ProposalStore;
   readonly sessionUserId: string;
   readonly clock?: Clock;
+  readonly layeredMemory?: MemoryConfirmPort;
 }
 
 /**
@@ -137,6 +156,8 @@ export interface TurnPorts extends Omit<RunTurnInput, "userInput"> {
   readonly conflicts?: readonly Conflict[];
   /** Proposal store for the confirmation commit path (issue #37 / RFC 0001). */
   readonly proposalStore?: ProposalStore;
+  /** Pending-memory confirm/reject (RFC 0020 M3). Meal confirm ignores it. */
+  readonly layeredMemory?: MemoryConfirmPort;
   /**
    * Meal ledger store for non-confirm paths. Confirm writes go only through
    * proposalStore.commitProposalAndInsertMeal (RFC 0001 Phase 1).
@@ -201,6 +222,7 @@ export function resolveConfirmPorts(
     proposalStore: ports.proposalStore,
     sessionUserId: ports.sessionUserId,
     clock: ports.clock,
+    layeredMemory: ports.layeredMemory,
   };
 }
 
@@ -336,6 +358,8 @@ export interface TurnContextAssembledEvent extends TurnEvent {
   readonly type: "context_assembled";
   readonly step: number;
   readonly sections: readonly ContextSectionReport[];
+  /** Memories placed in the recalled section. Omitted when recall added none. */
+  readonly memoryIds?: readonly string[];
 }
 
 export interface TurnModelCallEvent extends TurnEvent {
@@ -608,7 +632,20 @@ function createContextAssembledEvent(
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return undefined;
     const sections = (parsed as { sections?: unknown }).sections;
     if (!Array.isArray(sections) || !sections.every(isContextSectionReport)) return undefined;
-    return { ...nextMetadata(), type: "context_assembled", step, sections };
+    const memoryIds = (parsed as { memoryIds?: unknown }).memoryIds;
+    if (
+      memoryIds !== undefined &&
+      (!Array.isArray(memoryIds) || !memoryIds.every((id) => typeof id === "string"))
+    ) {
+      return undefined;
+    }
+    return {
+      ...nextMetadata(),
+      type: "context_assembled",
+      step,
+      sections,
+      ...(memoryIds && memoryIds.length > 0 ? { memoryIds } : {}),
+    };
   } catch {
     return undefined;
   }
@@ -1524,6 +1561,7 @@ function createRunTurnInput(
     coreMemory: ports.coreMemory,
     recalledMemory: ports.recalledMemory,
     todayState: ports.todayState,
+    memoryIds: ports.memoryIds,
     systemPrompt: ports.systemPrompt,
     tier: ports.tier,
     thinking: ports.thinking,

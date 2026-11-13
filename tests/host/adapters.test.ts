@@ -24,6 +24,10 @@ vi.mock("@/host/routes/profile", () => ({
 }));
 vi.mock("@/host/routes/customMeal", () => ({ customMeal: vi.fn() }));
 vi.mock("@/host/routes/turnEvents", () => ({ turnEvents: vi.fn() }));
+vi.mock("@/host/routes/memories", () => ({
+  listMemories: vi.fn(),
+  updateMemory: vi.fn(),
+}));
 
 import { cloudPorts } from "@/host/cloudPorts";
 import { chat } from "@/host/routes/chat";
@@ -37,6 +41,8 @@ import { GET as todayGet } from "../../app/api/today/route";
 import { GET as profileGet, PUT as profilePut } from "../../app/api/profile/route";
 import { POST as customMealPost } from "../../app/api/custom-meal/route";
 import { GET as turnEventsGet } from "../../app/api/turns/[id]/events/route";
+import { GET as memoriesGet, POST as memoriesPost } from "../../app/api/memories/route";
+import { listMemories, updateMemory } from "@/host/routes/memories";
 
 /** A Response the mock host returns; identity is the assertion. */
 function hostResponse(body = "host", status = 200): Response {
@@ -66,8 +72,12 @@ describe("app/api adapters forward to src/host/routes", () => {
     expect(chat).toHaveBeenCalledTimes(1);
     const [passedRequest, passedPorts, ctx] = vi.mocked(chat).mock.calls[0]!;
     expect(passedRequest).toBe(incoming);
-    // The adapter chooses the cloud host; the route cannot fall back to one.
-    expect(passedPorts).toBe(cloudPorts);
+    // The adapter chooses the cloud host. `scheduleBackground` is the one
+    // field replaced: waitUntil is per request and must not be written onto
+    // the process-wide cloudPorts object.
+    expect(passedPorts).toMatchObject(cloudPorts);
+    expect(passedPorts).not.toBe(cloudPorts);
+    expect(passedPorts).toHaveProperty("scheduleBackground", expect.any(Function));
     // `waitUntil` is injectable precisely so the host layer need not import it.
     expect(ctx).toMatchObject({ keepAlive: expect.any(Function) });
   });
@@ -119,6 +129,20 @@ describe("app/api adapters forward to src/host/routes", () => {
     expect(actual).toBe(forwarded);
     expect(turnEvents).toHaveBeenCalledWith(incoming, cloudPorts, ctx);
   });
+
+  it("memories: GET and POST /api/memories forward the request", async () => {
+    const listed = hostResponse("memories");
+    const updated = hostResponse("memory-updated");
+    vi.mocked(listMemories).mockResolvedValue(listed);
+    vi.mocked(updateMemory).mockResolvedValue(updated);
+    const getRequest = request("http://localhost/api/memories");
+    const postRequest = request("http://localhost/api/memories", "POST", "{}");
+
+    expect(await memoriesGet(getRequest)).toBe(listed);
+    expect(await memoriesPost(postRequest)).toBe(updated);
+    expect(listMemories).toHaveBeenCalledWith(getRequest, cloudPorts);
+    expect(updateMemory).toHaveBeenCalledWith(postRequest, cloudPorts);
+  });
 });
 
 // ─── The adapter source has no logic to drift ─────────────────────────────
@@ -142,6 +166,11 @@ const ADAPTERS: readonly AdapterSpec[] = [
   {
     file: "app/api/turns/[id]/events/route.ts",
     hostModule: "@/host/routes/turnEvents",
+    routeConfig: true,
+  },
+  {
+    file: "app/api/memories/route.ts",
+    hostModule: "@/host/routes/memories",
     routeConfig: true,
   },
 ];

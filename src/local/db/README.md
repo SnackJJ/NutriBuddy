@@ -55,6 +55,6 @@ half-applied. Delete the data directory to rebuild from scratch.
 
 ## Tests
 
-`tests/local/db/` asserts 17/17 migrations, key objects (functions, tables,
+`tests/local/db/` asserts 19/19 migrations, key objects (functions, tables,
 `embedding`/`tsv` columns, cascade FKs, 0008 function ownership), reopen
 idempotency, `SET ROLE` identity, and the cross-subject read/write RLS negative.

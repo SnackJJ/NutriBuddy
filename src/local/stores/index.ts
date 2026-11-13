@@ -44,6 +44,11 @@ export {
 } from "./profile";
 
 export {
+  createLocalAgentMemoryStore,
+  type LocalAgentMemoryStoreOptions,
+} from "./layeredMemory";
+
+export {
   createLocalCitationRegistry,
   createLocalEvidenceTextSource,
   loadLocalPinnedEvidence,

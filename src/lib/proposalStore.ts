@@ -229,11 +229,16 @@ export function createSupabaseProposalStore(
 
     async commitProposalAndInsertMeal(
       proposalId: string,
+      edit?: { readonly portionG: number; readonly alias?: string },
     ): Promise<CommitResult> {
       try {
         const { data, error } = await client.rpc(
           "commit_proposal_and_insert_meal",
-          { p_proposal_id: proposalId },
+          {
+            p_proposal_id: proposalId,
+            p_user_portion_g: edit?.portionG ?? null,
+            p_portion_alias: edit?.alias ?? null,
+          },
         );
 
         if (error) {

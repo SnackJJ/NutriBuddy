@@ -2,7 +2,7 @@
 // Local-host end-to-end smoke for the desktop surface (RFC 0019 D10c).
 //
 // Phase 1 (success): a fresh userData directory, the real Electron main process,
-// the real PGlite database (17 migrations), the real local HostPorts, and a
+// the real PGlite database (19 migrations), the real local HostPorts, and a
 // scripted offline model adapter. The renderer drives:
 //   utterance → write_proposal → proposal_confirm → /api/today
 // through nutribuddy://app/api/chat, reading NDJSON frame by frame; the main

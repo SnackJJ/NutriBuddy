@@ -108,6 +108,11 @@ export interface RunTurnInput {
   readonly coreMemory?: string;
   readonly recalledMemory?: string;
   readonly todayState?: string;
+  /**
+   * Ids of memories placed in the recalled section (RFC 0020 M3).
+   * Stamped on `context_assembled` so a report can attribute them.
+   */
+  readonly memoryIds?: readonly string[];
 }
 
 export type TurnResult = TerminalResult;

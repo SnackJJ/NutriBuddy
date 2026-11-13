@@ -20,6 +20,7 @@ import type { HostPorts } from "@/host/ports";
 import { chat } from "@/host/routes/chat";
 import { customMeal } from "@/host/routes/customMeal";
 import { getProfile, updateProfile } from "@/host/routes/profile";
+import { listMemories, updateMemory } from "@/host/routes/memories";
 import { today } from "@/host/routes/today";
 import { turnEvents } from "@/host/routes/turnEvents";
 
@@ -29,7 +30,7 @@ export const APP_ORIGIN = `${APP_SCHEME}://app`;
 /**
  * The local host ports (D10c). Module-level injection because the protocol
  * handler has to be registered before the first window exists, while the ports
- * cannot exist until the PGlite database has finished its 17 migrations.
+ * cannot exist until the PGlite database has finished its 19 migrations.
  * `setHostPorts` is called by the composition root before the main window is
  * loaded; API requests that arrive earlier answer 503 instead of guessing.
  */
@@ -230,6 +231,12 @@ async function dispatchApi(incoming: Request): Promise<Response> {
     if (method !== "GET")
       return jsonResponse({ error: "method_not_allowed" }, 405);
     return today(request, ports);
+  }
+
+  if (url.pathname === "/api/memories") {
+    if (method === "GET") return listMemories(request, ports);
+    if (method === "POST") return updateMemory(request, ports);
+    return jsonResponse({ error: "method_not_allowed" }, 405);
   }
 
   if (url.pathname === "/api/profile") {

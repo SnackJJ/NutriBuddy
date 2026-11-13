@@ -220,12 +220,13 @@ export function createLocalProposalStore(
 
     async commitProposalAndInsertMeal(
       proposalId: string,
+      edit?: { readonly portionG: number; readonly alias?: string },
     ): Promise<CommitResult> {
       try {
         const result = await asSession(() =>
           db.query<{ result: unknown }>(
-            "select public.commit_proposal_and_insert_meal($1::text) as result",
-            [proposalId],
+            "select public.commit_proposal_and_insert_meal($1::text, $2::numeric, $3::text) as result",
+            [proposalId, edit?.portionG ?? null, edit?.alias ?? null],
           ),
         );
         return mapCommitResult(result.rows[0]?.result);

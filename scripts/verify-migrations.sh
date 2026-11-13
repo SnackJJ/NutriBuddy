@@ -447,6 +447,148 @@ begin
   perform * from public.match_source_chunks_by_text('vitamin d', 1);
   perform * from public.match_source_chunks_by_embedding(null, 1);
 
+  -- 0019: layered memories are owner-scoped, indexed both ways, and recalled
+  -- through an invoker-rights function.
+  if not exists (
+    select 1 from pg_tables
+     where schemaname = 'public' and tablename = 'memories'
+  ) then
+    raise exception '0019 did not create memories';
+  end if;
+
+  if not (select relrowsecurity from pg_class where oid = 'public.memories'::regclass) then
+    raise exception '0019: memories has no row level security';
+  end if;
+
+  select count(*) into applied from pg_policies
+   where schemaname = 'public' and tablename = 'memories';
+  if applied <> 3 then
+    raise exception '0019: expected 3 policies on memories, found %', applied;
+  end if;
+
+  select string_agg(p.policyname, ', ') into missing
+    from pg_policies p
+   where p.schemaname = 'public' and p.tablename = 'memories'
+     and coalesce(p.qual, p.with_check) !~* '\(select\s+auth\.uid\(\)\)';
+  if missing is not null then
+    raise exception '0019: memory policy does not cache auth.uid(): %', missing;
+  end if;
+
+  select string_agg(want.idx, ', ') into missing
+    from (values ('memories_user_status_idx'), ('memories_tsv_idx'), ('memories_embedding_idx'))
+      as want(idx)
+   where not exists (
+     select 1 from pg_indexes
+      where schemaname = 'public' and tablename = 'memories' and indexname = want.idx
+   );
+  if missing is not null then
+    raise exception '0019: missing index(es) on memories: %', missing;
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint c
+     where c.contype = 'f'
+       and c.conrelid = 'public.memories'::regclass
+       and c.confrelid = 'auth.users'::regclass
+       and c.confdeltype = 'c'
+  ) then
+    raise exception '0019: memories does not cascade from auth.users';
+  end if;
+
+  if has_table_privilege('anon', 'public.memories', 'select, insert, update, delete')
+     or not has_table_privilege('authenticated', 'public.memories', 'select, insert, update')
+     or has_table_privilege('authenticated', 'public.memories', 'delete')
+  then
+    raise exception '0019: memories grants are not owner read/write';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = 'recall_memories'
+       and (p.prosecdef or p.provolatile <> 's')
+  ) then
+    raise exception '0019: recall_memories is security definer or not stable';
+  end if;
+
+  if has_function_privilege('anon', 'public.recall_memories(extensions.vector, text, int)', 'execute')
+     or not has_function_privilege(
+       'authenticated', 'public.recall_memories(extensions.vector, text, int)', 'execute'
+     )
+  then
+    raise exception '0019: recall_memories execute rights are wrong';
+  end if;
+
+  perform * from public.recall_memories(null, 'oats', 1);
+
+  -- 0020: portion aliases share the commit transaction, and the commit function
+  -- stays invoker-rights.
+  if not (select relrowsecurity from pg_class where oid = 'public.portion_aliases'::regclass) then
+    raise exception '0020: portion_aliases has no row level security';
+  end if;
+
+  select count(*) into applied from pg_policies
+   where schemaname = 'public' and tablename = 'portion_aliases';
+  if applied <> 3 then
+    raise exception '0020: expected 3 policies on portion_aliases, found %', applied;
+  end if;
+
+  if not exists (
+    select 1 from pg_indexes
+     where schemaname = 'public' and tablename = 'portion_aliases'
+       and indexname = 'portion_aliases_pkey'
+  ) then
+    raise exception '0020: portion_aliases primary key is missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_indexes
+     where schemaname = 'public' and tablename = 'portion_aliases'
+       and indexname = 'portion_aliases_food_idx'
+  ) then
+    raise exception '0020: portion_aliases food index is missing';
+  end if;
+
+  if (
+    select count(*) from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = 'commit_proposal_and_insert_meal'
+  ) <> 1 then
+    raise exception '0020: commit_proposal_and_insert_meal should have one signature';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = 'commit_proposal_and_insert_meal'
+       and p.prosecdef
+  ) then
+    raise exception '0020: commit_proposal_and_insert_meal is security definer';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p
+      join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = 'commit_proposal_and_insert_meal'
+       and position('portion_aliases' in pg_get_functiondef(p.oid)) = 0
+  ) then
+    raise exception '0020: commit function does not write portion_aliases';
+  end if;
+
+  if not has_function_privilege(
+       'authenticated',
+       'public.commit_proposal_and_insert_meal(text, numeric, text)',
+       'execute'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.commit_proposal_and_insert_meal(text, numeric, text)',
+       'execute'
+     )
+  then
+    raise exception '0020: commit function execute rights are wrong';
+  end if;
+
   -- The local stack's own version is the premise of everything above, and it is
   -- the one part of "local replay ≈ production" that config.toml states.
   if current_setting('server_version_num')::int / 10000

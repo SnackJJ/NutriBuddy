@@ -11,6 +11,7 @@
 import type {
   ConfirmPorts,
   GateVerdict,
+  MemoryConfirmPort,
   ProposalConfirmInput,
   TurnResult,
 } from "./turn";
@@ -80,8 +81,16 @@ export async function handleProposalConfirm(
   const { proposalId, confirmed } = input;
   const { proposalStore } = ports;
 
+  if (input.kind === "memory") {
+    return confirmMemory(input, ports);
+  }
+
   if (confirmed) {
-    const outcome = await proposalStore.commitProposalAndInsertMeal(proposalId);
+    const edit =
+      typeof input.portionG === "number" && input.portionG > 0
+        ? { portionG: input.portionG, alias: input.portionAlias }
+        : undefined;
+    const outcome = await proposalStore.commitProposalAndInsertMeal(proposalId, edit);
     switch (outcome.kind) {
       case "committed":
         return createProposalConfirmOutcome(
@@ -133,5 +142,45 @@ export async function handleProposalConfirm(
         "error",
         outcome.cause,
       );
+  }
+}
+
+async function confirmMemory(
+  input: ProposalConfirmInput,
+  ports: ConfirmPorts,
+): Promise<ProposalConfirmOutcome> {
+  const store: MemoryConfirmPort | undefined = ports.layeredMemory;
+  if (!store) {
+    return createProposalConfirmOutcome(
+      createEndTurnResult(`Memory ${input.proposalId} cannot be processed: memory store missing.`),
+      "error",
+      "memory store missing",
+    );
+  }
+  try {
+    const updated = input.confirmed
+      ? await store.confirm(input.proposalId)
+      : await store.reject(input.proposalId);
+    if (!updated) {
+      return createProposalConfirmOutcome(
+        createEndTurnResult(`Memory ${input.proposalId} cannot be updated.`),
+        "block",
+        NOT_COMMITTABLE,
+        NOT_COMMITTABLE,
+      );
+    }
+    const verb = input.confirmed ? "confirmed" : "rejected";
+    return createProposalConfirmOutcome(
+      createEndTurnResult(`Memory ${updated.id} ${verb}.`),
+      "pass",
+      `Memory ${updated.id} ${verb}`,
+    );
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    return createProposalConfirmOutcome(
+      createEndTurnResult(`Memory ${input.proposalId} update failed.`),
+      "error",
+      cause,
+    );
   }
 }

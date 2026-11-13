@@ -339,7 +339,11 @@ describe("createSupabaseProposalStore", () => {
       expect(state.rpcCalls).toEqual([
         {
           fn: "commit_proposal_and_insert_meal",
-          args: { p_proposal_id: "proposal-abc" },
+          args: {
+            p_proposal_id: "proposal-abc",
+            p_user_portion_g: null,
+            p_portion_alias: null,
+          },
         },
       ]);
     });

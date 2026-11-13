@@ -48,6 +48,7 @@ import {
   loadPinnedEvidence,
   type LoadedEvidence,
 } from "@/evidence/registry";
+import { createSupabaseAgentMemoryStore } from "@/agent/memory/supabaseStore";
 import { createEdgeFunctionEmbedder } from "@/evidence/embedding";
 import { createSupabaseRetriever, type RetrieverPort } from "@/evidence/retrieval";
 import {
@@ -244,6 +245,7 @@ export function createCloudPorts(): HostPorts {
     let mealLogStore: ReturnType<typeof createSupabaseMealLogStore> | undefined;
     let proposalStore: ReturnType<typeof createSupabaseProposalStore> | undefined;
     let dailyUsage: ReturnType<typeof createSupabaseDailyUsageReader> | undefined;
+    let layeredMemory: ReturnType<typeof createSupabaseAgentMemoryStore> | undefined;
 
     return {
       get profileStore() {
@@ -264,6 +266,20 @@ export function createCloudPorts(): HostPorts {
 
       get proposalStore() {
         return (proposalStore ??= createSupabaseProposalStore({ client: userClient() }));
+      },
+
+      get layeredMemory() {
+        // Embedding uses the same edge function as retrieval. A process that
+        // has not been given those variables (tests, a misconfigured host)
+        // keeps the turn; memory tools stay unwired.
+        const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const apiKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (!baseUrl || !apiKey) return undefined;
+        return (layeredMemory ??= createSupabaseAgentMemoryStore({
+          client: userClient(),
+          userId: cloud.userId,
+          embed: createEdgeFunctionEmbedder({ baseUrl, apiKey }),
+        }));
       },
 
       get dailyUsage() {
@@ -319,6 +335,9 @@ export function createCloudPorts(): HostPorts {
     createModelAdapter: () => new DeepSeekAdapter(),
     createSummarizer: createFlashSummarizer,
     summaryCache: sharedSummaryCache,
+    scheduleBackground(work) {
+      void work.catch((error) => console.error("[background] failed", error));
+    },
     loadPinnedEvidence: loadPinnedEvidenceOnce,
   };
 }

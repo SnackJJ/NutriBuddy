@@ -72,6 +72,7 @@ import { createLocalRetriever } from "./retriever";
 import {
   createLocalDailyUsageReader,
   createLocalMealLogStore,
+  createLocalAgentMemoryStore,
   createLocalMemoryStore,
   createLocalProposalStore,
   createLocalQueryRunner,
@@ -256,6 +257,11 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
 
       mealLogStore,
       proposalStore,
+      layeredMemory: createLocalAgentMemoryStore({
+        db,
+        userId: subjectId,
+        embed,
+      }),
       dailyUsage,
 
       async createQueryRunner(target: Catalog): Promise<QueryRunner> {
@@ -360,6 +366,9 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
 
     createSummarizer: createFlashSummarizer,
     summaryCache: sharedSummaryCache,
+    scheduleBackground(work) {
+      void work.catch((error) => console.error("[background] failed", error));
+    },
 
     createModelAdapter() {
       if (!options.createModelAdapter) {

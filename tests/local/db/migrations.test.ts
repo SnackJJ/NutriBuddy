@@ -38,7 +38,7 @@ describe("defaultMigrationsDir", () => {
       expect(migrationsDir).toBe(
         resolve(ORIGINAL_CWD, "supabase", "migrations"),
       );
-      expect(loadLocalMigrations(migrationsDir)).toHaveLength(17);
+      expect(loadLocalMigrations(migrationsDir)).toHaveLength(19);
     } finally {
       process.chdir(ORIGINAL_CWD);
       await rm(elsewhere, { recursive: true, force: true });

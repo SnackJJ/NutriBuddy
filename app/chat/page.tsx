@@ -1124,6 +1124,60 @@ function TodayBar({
   );
 }
 
+interface PendingMemory {
+  readonly id: string;
+  readonly kind: string;
+  readonly content: string;
+}
+
+function PendingMemories({
+  items,
+  onConfirm,
+  onReject,
+}: {
+  items: readonly PendingMemory[];
+  onConfirm: (id: string) => void;
+  onReject: (id: string) => void;
+}) {
+  if (items.length === 0) return null;
+  return (
+    <div
+      className="shrink-0 border-b border-gray-200 bg-white px-4 py-2"
+      data-pending-memories="true"
+    >
+      <div className="mx-auto max-w-3xl space-y-1">
+        <div className="text-xs font-semibold text-gray-900">待确认记忆</div>
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="flex items-center justify-between gap-2 rounded-lg border border-gray-100 bg-gray-50 px-2 py-1.5 text-xs"
+          >
+            <span className="text-gray-800">
+              {item.kind}: {item.content}
+            </span>
+            <span className="flex shrink-0 gap-1">
+              <button
+                type="button"
+                className="rounded-md border border-gray-200 bg-white px-2 py-1 font-medium text-gray-800"
+                onClick={() => onConfirm(item.id)}
+              >
+                确认
+              </button>
+              <button
+                type="button"
+                className="rounded-md border border-gray-200 bg-white px-2 py-1 text-gray-600"
+                onClick={() => onReject(item.id)}
+              >
+                拒绝
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** A terminal event ends the turn: `turn_end` is the seam's own, `terminal` the
  *  route-level frame that follows it (RFC 0008 §5). */
 function isTerminalStreamEvent(event: StreamEvent): boolean {
@@ -1259,6 +1313,7 @@ export default function ChatPage() {
   const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState<TodaySnapshot | null>(null);
   const [todayExpanded, setTodayExpanded] = useState(false);
+  const [pendingMemories, setPendingMemories] = useState<readonly PendingMemory[]>([]);
   const [pendingProposal, setPendingProposal] =
     useState<WriteProposalData | null>(null);
   const [pendingSafetyNotices, setPendingSafetyNotices] = useState<
@@ -1293,9 +1348,46 @@ export default function ChatPage() {
     }
   }, [session]);
 
+  const refreshMemories = useCallback(async () => {
+    if (!session) {
+      setPendingMemories([]);
+      return;
+    }
+    try {
+      const res = await fetch("/api/memories?status=pending", {
+        headers: authHeader(session),
+      });
+      if (!res.ok) return;
+      const body = (await res.json()) as { memories?: PendingMemory[] };
+      setPendingMemories(body.memories ?? []);
+    } catch {
+      // The list is best-effort; chat still works.
+    }
+  }, [session]);
+
+  const decideMemory = useCallback(
+    async (id: string, action: "confirm" | "reject") => {
+      if (!session) return;
+      try {
+        await fetch("/api/memories", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...authHeader(session),
+          },
+          body: JSON.stringify({ id, action }),
+        });
+      } finally {
+        await refreshMemories();
+      }
+    },
+    [refreshMemories, session],
+  );
+
   useEffect(() => {
     void refreshToday();
-  }, [refreshToday]);
+    void refreshMemories();
+  }, [refreshToday, refreshMemories]);
 
   useEffect(() => {
     scrollToBottom();
@@ -1932,6 +2024,7 @@ export default function ChatPage() {
         setPendingSafetyNotices([]);
         if (nextStatus === "committed") {
           void refreshToday();
+          void refreshMemories();
         }
       } catch (err) {
         setError(
@@ -2005,6 +2098,14 @@ export default function ChatPage() {
           data={today}
           expanded={todayExpanded}
           onToggle={() => setTodayExpanded((v) => !v)}
+        />
+      )}
+
+      {!signedOut && (
+        <PendingMemories
+          items={pendingMemories}
+          onConfirm={(id) => void decideMemory(id, "confirm")}
+          onReject={(id) => void decideMemory(id, "reject")}
         />
       )}
 

@@ -341,6 +341,7 @@ export async function* runWithPi(
     coreMemory,
     recalledMemory,
     todayState,
+    memoryIds,
     systemPrompt = DEFAULT_SYSTEM_PROMPT,
     tier = "flash",
     thinking = true,
@@ -506,7 +507,10 @@ export async function* runWithPi(
       tracer.record({
         step,
         type: "context_assembled",
-        payload: JSON.stringify({ sections: assembled.sections }),
+        payload: JSON.stringify({
+          sections: assembled.sections,
+          ...(memoryIds && memoryIds.length > 0 ? { memoryIds } : {}),
+        }),
       });
       tracer.record({ step, type: "model_prompt", payload: renderPrompt(messages) });
       eventLog?.record({

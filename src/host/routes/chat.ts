@@ -26,6 +26,11 @@ import {
   type RetrievalEvidence,
 } from "@/evidence/retrievalContext";
 import type { ChatMessage, ToolHandler } from "@/harness/types";
+import { afterTurnEnd, curateMemories, curatorModelFromAdapter } from "@/agent/memory/curator";
+import { CURATOR_TURN_WINDOW } from "@/agent/memory/types";
+import { prepareMemoryContext } from "@/agent/memory/prepare";
+import { createMemoryHandlers, MEMORY_TOOL_SCHEMAS } from "@/agent/memory/tools";
+import type { CuratorTurn } from "@/agent/memory/curator";
 import { CHAT_TOOL_SCHEMAS } from "../chatTools";
 import type { HostPorts } from "../ports";
 
@@ -128,6 +133,30 @@ const noopKeepAlive = (_work: Promise<void>): void => {};
 function crashReply(error: unknown): string | undefined {
   console.error("[chat] turn crashed", error);
   return undefined;
+}
+
+function curatorWindow(
+  body: ChatRequestBody,
+  turnInput: TurnInput,
+  reply: string,
+  turnId: string,
+): readonly CuratorTurn[] {
+  const history = getRequestHistory(body, turnInput) ?? [];
+  const turns: CuratorTurn[] = [];
+  for (let index = 0; index < history.length; index += 1) {
+    const message = history[index];
+    if (!message || message.role !== "user") continue;
+    const next = history[index + 1];
+    turns.push({
+      id: message.turnId ?? `history-${index}`,
+      user: message.content,
+      assistant: next?.role === "assistant" ? next.content : "",
+    });
+  }
+  if (turnInput.tag === "utterance") {
+    turns.push({ id: turnId, user: turnInput.content, assistant: reply });
+  }
+  return turns.slice(-CURATOR_TURN_WINDOW);
 }
 
 // ─── Route handler ─────────────────────────────────────────────────────
@@ -267,16 +296,20 @@ export async function chat(
   const mealLogStore = scoped.mealLogStore;
 
   let tools: ReadonlyMap<string, ToolHandler> | undefined;
+  const memoryStore = scoped.layeredMemory;
   if (turnInput.tag === "utterance") {
     const queryRunner = await scoped.createQueryRunner(ports.catalog);
 
-    tools = buildToolMap(
+    const baseTools = buildToolMap(
       session.userId,
       proposalStore,
       queryRunner,
       ports.catalog,
       ports.queryCatalog,
     );
+    tools = memoryStore
+      ? new Map([...baseTools, ...createMemoryHandlers(memoryStore, turnId)])
+      : baseTools;
   }
 
   let userContext: UserContext | undefined;
@@ -318,6 +351,34 @@ export async function chat(
         )
       : NO_RETRIEVAL;
 
+  let coreMemory: string | undefined;
+  let recalledMemory: string | undefined;
+  let memoryIds: readonly string[] | undefined;
+  if (turnInput.tag === "utterance" && memoryStore) {
+    try {
+      const profile = await scoped.readProfile(sessionUserId);
+      const profileLine = profile
+        ? [
+            profile.goalType ? `goal ${profile.goalType}` : "",
+            profile.kcalTarget != null ? `kcal target ${profile.kcalTarget}` : "",
+            profile.allergies.length > 0 ? `allergies ${profile.allergies.join(", ")}` : "",
+          ]
+            .filter((part) => part.length > 0)
+            .join("; ")
+        : undefined;
+      const prepared = await prepareMemoryContext({
+        store: memoryStore,
+        query: turnInput.content,
+        profileLine,
+      });
+      coreMemory = prepared.coreMemory;
+      recalledMemory = prepared.recalledMemory;
+      memoryIds = prepared.memoryIds;
+    } catch (error) {
+      console.error("[chat] memory recall failed", error);
+    }
+  }
+
   // Phase 6: fail-closed assembly (ConfirmPorts spirit for confirm path)
   const assembly = assembleChatTurnPorts({
     kind: turnInput.tag,
@@ -335,7 +396,16 @@ export async function chat(
     proposalStore,
     mealLogStore,
     tools,
-    toolSchemas: tools ? CHAT_TOOL_SCHEMAS : undefined,
+    toolSchemas: tools
+      ? [
+          ...CHAT_TOOL_SCHEMAS,
+          ...(memoryStore && turnInput.tag === "utterance" ? MEMORY_TOOL_SCHEMAS : []),
+        ]
+      : undefined,
+    coreMemory,
+    recalledMemory,
+    memoryIds,
+    layeredMemory: memoryStore,
     userContext,
     interactionStore,
     evidenceText: loaded?.evidence.text,
@@ -369,12 +439,28 @@ export async function chat(
   }
 
   const turnPorts = assembly.ports;
+  const schedule = ports.scheduleBackground ?? ctx.keepAlive ?? noopKeepAlive;
+  const events =
+    memoryStore && turnInput.tag === "utterance"
+      ? afterTurnEnd(turn(turnInput, turnPorts), (event) => {
+          if (event.type !== "turn_end") return;
+          const turns = curatorWindow(body, turnInput, event.result.reply, turnId);
+          schedule(
+            curateMemories({
+              store: memoryStore,
+              model: curatorModelFromAdapter(adapter),
+              turnId,
+              turns,
+            }),
+          );
+        })
+      : turn(turnInput, turnPorts);
 
   // ── Stream ────────────────────────────────────────────────────────
   // The pump owns the disconnect rule (§3.5): losing the client stops the
   // framing, never the turn — every event still reaches `turn_events`.
   return new Response(
-    createTurnStream(turn(turnInput, turnPorts), {
+    createTurnStream(events, {
       // Sent before the first event so the page can remember which turn it is
       // watching: that is what makes a refresh mid-turn resumable (RFC 0008 §5).
       meta: {

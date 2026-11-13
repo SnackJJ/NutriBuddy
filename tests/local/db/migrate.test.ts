@@ -1,4 +1,4 @@
-// D2 acceptance: an empty PGlite database replays all 17 migrations, exposes the
+// D2 acceptance: an empty PGlite database replays all 19 migrations, exposes the
 // objects the product depends on, and re-opening the same directory is a no-op.
 //
 // The important assertions are the ones that would have caught real replay bugs:
@@ -20,7 +20,7 @@ import {
   type LocalDatabase,
 } from "@/local/db";
 
-/** The 17 shipped migrations, in replay order (0012 deliberately does not exist). */
+/** The 19 shipped migrations, in replay order (0012 deliberately does not exist). */
 const EXPECTED_VERSIONS = [
   "0001_user_profile",
   "0002_meal_logs",
@@ -39,6 +39,8 @@ const EXPECTED_VERSIONS = [
   "0016_account_deletion_cascade",
   "0017_source_chunks",
   "0018_retrieval_ranking_functions",
+  "0019_memories",
+  "0020_portion_dictionary",
 ] as const;
 
 const QUERY_FUNCTIONS = [
@@ -65,18 +67,18 @@ describe("local PGlite migration replay (D2)", () => {
     await local.close();
   });
 
-  it("loads exactly the 17 shipped migrations in filename order", () => {
+  it("loads exactly the 19 shipped migrations in filename order", () => {
     const migrations = loadLocalMigrations();
     expect(migrations.map((migration) => migration.version)).toEqual(
       EXPECTED_VERSIONS,
     );
-    expect(migrations).toHaveLength(17);
+    expect(migrations).toHaveLength(19);
     for (const migration of migrations) {
       expect(migration.checksum).toMatch(/^[0-9a-f]{64}$/);
     }
   });
 
-  it("applies 17/17 migrations and records them in the ledger", async () => {
+  it("applies 19/19 migrations and records them in the ledger", async () => {
     expect(local.appliedVersions).toEqual(EXPECTED_VERSIONS);
 
     const ledger = await local.db.query<Row>(
@@ -101,6 +103,9 @@ describe("local PGlite migration replay (D2)", () => {
       "source_sections",
       "source_chunks",
       "drug_nutrient_interactions",
+      "memories",
+      "memory_curator_watermarks",
+      "portion_aliases",
     ]) {
       expect(names).toContain(table);
     }
@@ -119,6 +124,7 @@ describe("local PGlite migration replay (D2)", () => {
       "append_turn_event",
       "match_source_chunks_by_text",
       "match_source_chunks_by_embedding",
+      "recall_memories",
     ]) {
       expect(names).toContain(name);
     }
