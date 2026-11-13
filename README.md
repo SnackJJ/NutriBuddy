@@ -8,31 +8,35 @@
 
 ```mermaid
 flowchart TB
-  user[用户] --> orch[编排者 pro]
-  orch --> ctx[上下文区段]
-  ctx --> prefix[稳定前缀]
-  ctx --> core[核心记忆]
-  ctx --> recall[召回记忆]
-  ctx --> today[今日状态]
-  ctx --> history[对话窗口]
-  orch --> meal[meal_logger flash]
-  orch --> evidence[evidence_researcher flash]
-  orch --> plan[planner flash]
-  meal --> ledger[fact ledger]
+  user[用户] --> route[route：plan_turn]
+  route -->|direct| compose
+  route -->|delegate| execute[execute：依赖分层并行]
+  execute --> meal[meal_logger]
+  execute --> evidence[evidence_researcher]
+  execute --> planner[planner]
+  meal --> ledger[fact ledger 与 artifact store]
   evidence --> ledger
-  plan --> ledger
-  meal --> store[artifact store]
-  evidence --> store
-  plan --> store
-  orch --> gates[gate 钩子]
-  gates --> answer[一个终止事件]
-  mem[(memories pending 至确认)] --> core
-  mem --> recall
+  planner --> ledger
+  ledger --> compose[compose：submit_answer]
+  compose --> render["数量写成 fact 占位符，代码渲染"]
+  render --> gate[数字闸：只改写，最多两次]
+  gate --> answer[一个终止事件]
 ```
 
-编排者只看到 brief 的结果：artifact id、摘要、fact id。餐食提案、引用和计划由 turn 层展开成现有的卡片。子 agent 不互相说话。
+一次用户话走三步。route 只让编排者提交 `plan_turn`：简单问答是 direct，复合请求是一组带 `dependsOn` 的委派。execute 不再调用编排者模型，按依赖分层，同一层并行。子 agent 各用空历史和自己的工具白名单，结果写入 artifact store 和 fact ledger。compose 读摘要和紧挨 `submit_answer` 的 fact 列表，数量写成 `{{fact:id}}`。代码把占位符渲染成账本上的数字，再过数字闸。闸打回时只重写答案，route 和 execute 不重跑，最多两次。餐食提案、引用和计划由 turn 层展开成卡片。
 
-Gate 挂在 pi 的钩子上。`beforeToolCall` 拒绝未注册工具，写操作只产 proposal。`afterToolCall` 把工具结果里的数字登记进本轮 fact ledger。输出闸对照这本账，而不是在散文里碰运气。预算超限或 artifact 校验失败时子 agent 返回 `status: failed`，回复里写明原因。
+编排者默认 flash，thinking 关。`NUTRIBUDDY_ORCHESTRATOR_TIER=pro` 改回 pro。
+
+同一句复合请求的 deepseek 冒烟（编排者）。`latency` 是各次模型调用耗时之和。整轮延迟是 `turn_start` 到 `turn_end`，M5–M9 没有这条记录。明细在 [`docs/reviews/2026-11-13-v2-live-smoke.md`](docs/reviews/2026-11-13-v2-live-smoke.md)。
+
+| | M5 | M6 | M7 | M8 | M9 | M10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator calls | 4 | 13 | 6 | 7 | 4 | 2 |
+| latency (ms) | 144852 | 371515 | 177090 | 331388 | 23436 | 6359 |
+| 整轮延迟 (ms) | — | — | — | — | — | 35517 |
+| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 | 0.007334 | 0.000684 |
+
+Gate 仍挂在 pi 的钩子上。`beforeToolCall` 拒绝未注册工具，写操作只产 proposal。`afterToolCall` 把工具结果里的数字登记进本轮 fact ledger。输出闸对照渲染后的文本和这本账。预算超限或 artifact 校验失败时子 agent 返回 `status: failed`，回复里写明原因。
 
 ## 五条不变量
 
@@ -53,13 +57,13 @@ Gate 挂在 pi 的钩子上。`beforeToolCall` 拒绝未注册工具，写操作
 
 ## 为什么这样设计
 
-自写的 ReAct 循环已经证明不变量可以挂在 turn 边界上，循环本身不是差异点。pi-agent-core 提供流式、中止和工具钩子，钩子正好对上四道闸。复合请求如果全塞进一个上下文，目录搜索和检索段落会把计划挤掉，所以每个子 agent 用自己的 system prompt 和工具白名单，从一份空历史开始。简单问答不委派。记忆沿用 proposal：pending 行就是提案，用户确认后才变成 active，模型不能悄悄记住一句错话。
+自写的 ReAct 循环已经证明不变量可以挂在 turn 边界上，循环本身不是差异点。pi-agent-core 提供流式、中止和工具钩子，钩子正好对上四道闸。复合请求如果全塞进一个上下文，目录搜索和检索段落会把计划挤掉，所以每个子 agent 用自己的 system prompt 和工具白名单，从一份空历史开始。委派的先后由 `dependsOn` 分层决定。简单问答不委派。记忆沿用 proposal：pending 行就是提案，用户确认后才变成 active，模型不能悄悄记住一句错话。
 
 决策记录是 `docs/adr/0009`。实施记录是 `docs/rfc/0020`（Implemented）。
 
 ## 评测与测试
 
-`npm test`：106 个文件、1781 个测试，零网络。2026-11-13 全量连跑 3 次都通过。内存库从一次迁移好的 PGlite 快照克隆，不再在每个文件里重放 20 个迁移。
+`npm test`：114 个文件、1809 个测试，零网络。内存库从一次迁移好的 PGlite 快照克隆，不再在每个文件里重放 20 个迁移。
 
 Scripted base（38 条，`reports/2026-11-13T03-13-06Z-35f236f`）：harness 26/38，regression 组 13/14。多 agent 用例在单独的 `orchestration` suite（4/4，`reports/2026-11-13T03-30-46Z-d6fd84a`），报告里有按 agent 分列的成本。base 的 datasetHash 因此还能和以前的报告比较。
 

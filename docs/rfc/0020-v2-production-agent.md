@@ -1,7 +1,7 @@
 # RFC 0020 — v2 生产级 agent：pi-agent-core、上下文引擎、分层记忆、多 agent 编排
 
 > 状态：**Implemented**（2026-11-13）。决策见 `docs/adr/0009`。分支：`v2/production-agent`。
-> M1–M5 已落地。与原稿的差别列在文末「偏差」。
+> M1–M10 已落地。与原稿的差别列在文末「偏差」。
 
 ## 偏差
 
@@ -16,6 +16,11 @@
 - 第一张 meal artifact 提升成现有的 `write_proposal` 确认卡。其余提案用只读卡片。
 - OTel 的 SDK 和 OTLP exporter 只在设置了 `OTEL_EXPORTER_OTLP_ENDPOINT` 时动态加载。钉死的组合是 `@opentelemetry/api@1.9.0`、`@opentelemetry/sdk-trace-base@2.8.0`、`@opentelemetry/exporter-trace-otlp-http@0.219.0`。更新的 exporter 要求 api 1.10，而 sdk-trace-base 2.12 的 peer 仍是 `<1.10`。
 - 测试里的内存 PGlite 从 vitest `globalSetup` 打好的 tarball 克隆（`dumpDataDir` / `loadDataDir`）。迁移重放测试显式 `openLocalDatabase({ fresh: true })`。`tests/local/ports.test.ts` 的 hook 超时因此不再靠加超时。
+- M6 曾按 brief 文本做本轮委派缓存。live 冒烟里任务文本一变就未命中。M9 删掉了这份缓存和模型可见的 `delegate_*` 工具。
+- M7 起，compose 把数量写成 `{{fact:id}}`，代码渲染后再过数字闸。闸打回只重写答案（只留 `submit_answer`，最多两次），route 和 execute 不重跑。编排者 thinking 默认关。
+- M8 实测：pro 在 thinking 关闭、`reasoning_effort: none` 时仍计 reasoning tokens，所以默认档是 flash。
+- M9 把编排收成确定性三步：route 只提交 `plan_turn`；execute 不调用编排者模型，按 `dependsOn` 分层，同一层并行；compose 一次。简单问答是 direct，不跑子 agent。
+- M10 把可用 fact 列表放在 `submit_answer` 指令紧邻处，格式 `[f7] 500 kcal — 含义`。闸打回时，值与单位相同就点名 `用 {{fact:f7}}`，没有候选就写明删掉该数字或说明无法给出。`turn_end.timings` 记录整轮 `wallClockMs` 以及 route、execute、compose 各自耗时。
 
 ## 0. 工作规矩（所有里程碑通用）
 

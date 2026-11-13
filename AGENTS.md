@@ -23,7 +23,7 @@ Product prose in `docs/PRD-v2.md` is **context, not architecture**. It never win
 
 ## Now — v2 production agent (`docs/rfc/0020`, **Implemented** 2026-11-13)
 
-M1 pi loop、M2 上下文引擎、M3 分层记忆、M4 多 agent 编排、M5 可观测性 / CI / README 都已落地。偏差写在 RFC 文末。没有下一条 v2 里程碑。V1 运维人工项仍在下面的 S5。
+M1–M10 已完成。偏差写在 RFC 文末。没有下一条 v2 里程碑。仍待人工：commandcode 网关 401、`npm run verify:migrations` 需要 Docker、浏览器 UI 验收。V1 运维人工项仍在下面的 S5。
 
 ## Previous (V1.0 — plan in `docs/rfc/0007`)
 
