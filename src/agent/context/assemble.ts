@@ -49,7 +49,12 @@ export interface AssembledContext {
 
 function count(messages: readonly ChatMessage[], estimate: TokenEstimator): number {
   let total = 0;
-  for (const message of messages) total += estimate(message.content);
+  for (const message of messages) {
+    total += estimate(message.content);
+    // Tool-call arguments are provider output and the next prompt, but they
+    // are not in `content`. Counting them is what makes a long brief visible.
+    for (const call of message.tool_calls ?? []) total += estimate(call.function.arguments);
+  }
   return total;
 }
 

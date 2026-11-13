@@ -57,14 +57,22 @@ const planArtifact = z.object({
   ),
 });
 
+/** A brief names the task. It is not a place to copy the conversation. */
+export const DELEGATE_TASK_MAX_CHARS = 400;
+
 const brief = z.object({
-  task: z.string(),
+  task: z.string().min(1).max(DELEGATE_TASK_MAX_CHARS),
   dependsOn: z.array(z.string()).optional(),
 });
 
 const DELEGATE_PARAMETERS = {
   properties: {
-    task: { type: "string", description: "What this agent should do." },
+    task: {
+      type: "string",
+      maxLength: DELEGATE_TASK_MAX_CHARS,
+      description:
+        "One sentence naming the task. Do not restate the conversation, the user's numbers, or earlier tool results.",
+    },
     dependsOn: {
       type: "array",
       description:
@@ -78,7 +86,9 @@ function schema(
   name: string,
   description: string,
   parameters?: {
-    readonly properties?: Readonly<Record<string, { readonly type: string; readonly description?: string }>>;
+    readonly properties?: Readonly<
+      Record<string, { readonly type: string; readonly description?: string; readonly maxLength?: number }>
+    >;
     readonly required?: readonly string[];
   },
 ): ToolSchema {

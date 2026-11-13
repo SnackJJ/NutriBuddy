@@ -56,3 +56,13 @@ One deepseek run after the placeholder render, rewrite-only retry, day-budget to
 | planner | 6 | 7513 | 1149 | 0.001296 | 9505 |
 
 The gate did not send the model back, and the three delegates were not repeated. Two acceptance checks missed: orchestrator calls were 6, not ≤5, and 177 s is above M5's 145 s. The six `context_assembled` steps are six model rounds. The transcript is 21 tokens on step 2 and 1912 on step 6, so the extra rounds are the model taking the three delegates in separate steps and then writing, not a second delegation and not a gate rewrite. Output tokens stayed at 18484 with thinking off, which is most of that latency. The prefix itself is no longer over budget.
+
+## Where the 18484 output tokens went
+
+The M7 log does not contain the brief text or a reasoning split. What it does contain is enough to rule one place out.
+
+The transcript section counts `message.content` only. After the first orchestrator call it was 21 tokens, and after five tool rounds it was 1912. The reply was 710 characters. A 3k-token `content` field, or six copies of `submit_answer`, would have moved that counter. Flash subagents on the same turn billed a few hundred completion tokens per call (meal 1573/5, evidence 2093/4, planner 1149/6), so the anomaly is the pro orchestrator, about 3081 completion tokens per call.
+
+Two stores sit outside that counter. Tool-call `arguments` are provider output and are resent on the next call, but they were not part of `content`, so a long `task` would not show up as transcript tokens. DeepSeek also folds `completion_tokens_details.reasoning_tokens` into `completion_tokens`, and the M7 `model_call` events did not keep that field. Thinking was requested off. The log cannot say which of those two held the 18484.
+
+The brief is now one sentence, capped at 400 characters, and a longer task is rejected before the subagent runs. Direct DeepSeek calls with thinking off also send `reasoning_effort: "none"`. Usage keeps `reasoningTokens` when the provider reports it, and the transcript section counts tool-call arguments, so the next smoke can split a long brief from reasoning.

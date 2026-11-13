@@ -154,6 +154,21 @@ describe("DeepSeekAdapter", () => {
     expect(captured?.thinking).toEqual({ type: "disabled" });
   });
 
+  it("sends reasoning_effort none to the direct DeepSeek API when thinking is off", async () => {
+    let captured: Record<string, unknown> | undefined;
+    const adapter = new DeepSeekAdapter({
+      apiKey: "k",
+      env: { NUTRIBUDDY_MODEL_PROVIDER: "deepseek" },
+      fetchImpl: async (_url, init) => {
+        captured = JSON.parse(String(init?.body));
+        return okResponse("ok");
+      },
+    });
+    await adapter.generate({ model: "pro", thinking: false, messages: [] });
+    expect(captured?.thinking).toEqual({ type: "disabled" });
+    expect(captured?.reasoning_effort).toBe("none");
+  });
+
   // ─── tools schemas ─────────────────────────────────────────────────
 
   const LOG_MEAL_TOOL: ToolSchema = {
@@ -535,6 +550,16 @@ describe("usage parsing across providers", () => {
       prompt_cache_miss_tokens: 20,
     });
     expect(usage).toMatchObject({ promptTokens: 100, cacheHitTokens: 80, cacheMissTokens: 20 });
+  });
+
+  it("keeps reasoning tokens that DeepSeek counts inside completion tokens", async () => {
+    const usage = await usageFrom({
+      prompt_tokens: 100,
+      completion_tokens: 90,
+      total_tokens: 190,
+      completion_tokens_details: { reasoning_tokens: 80 },
+    });
+    expect(usage).toMatchObject({ completionTokens: 90, reasoningTokens: 80 });
   });
 
   it("reads an OpenAI-compatible gateway's nested cached_tokens and derives the miss count", async () => {

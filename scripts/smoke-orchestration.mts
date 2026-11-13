@@ -83,14 +83,15 @@ function summarize(events: readonly AnyTurnEvent[], frames: readonly Record<stri
       ? [event.agentEvent.toolCall.name]
       : [],
   );
-  const byAgent = new Map<string, { calls: number; inTok: number; outTok: number; cost: number; latency: number }>();
+  const byAgent = new Map<string, { calls: number; inTok: number; outTok: number; reasoning: number; cost: number; latency: number }>();
   for (const event of events) {
     if (event.type !== "model_call") continue;
     const name = event.agent ?? "unknown";
-    const row = byAgent.get(name) ?? { calls: 0, inTok: 0, outTok: 0, cost: 0, latency: 0 };
+    const row = byAgent.get(name) ?? { calls: 0, inTok: 0, outTok: 0, reasoning: 0, cost: 0, latency: 0 };
     row.calls += 1;
     row.inTok += event.usage?.promptTokens ?? 0;
     row.outTok += event.usage?.completionTokens ?? 0;
+    row.reasoning += event.usage?.reasoningTokens ?? 0;
     row.cost += event.costUsd ?? 0;
     row.latency += event.latencyMs ?? 0;
     byAgent.set(name, row);
@@ -113,6 +114,14 @@ function summarize(events: readonly AnyTurnEvent[], frames: readonly Record<stri
   }).length;
   console.log(`delegates: ${delegates.join(", ") || "(none)"}`);
   console.log(`cached delegates: ${cached}`);
+  const tasks = events.flatMap((event) => {
+    if (event.type !== "step" || event.agentEvent.type !== "act") return [];
+    const call = event.agentEvent.toolCall;
+    if (!call?.name.startsWith("delegate_")) return [];
+    const task = typeof call.args.task === "string" ? call.args.task : "";
+    return [`${call.name} taskChars=${task.length}`];
+  });
+  if (tasks.length > 0) console.log(tasks.join("\n"));
   for (const event of events) {
     if (event.type !== "context_assembled") continue;
     if (event.agent && event.agent !== "orchestrator") continue;
@@ -123,7 +132,7 @@ function summarize(events: readonly AnyTurnEvent[], frames: readonly Record<stri
   }
   for (const [agent, row] of byAgent) {
     console.log(
-      `agent ${agent}: calls=${row.calls} in=${row.inTok} out=${row.outTok} costUsd=${row.cost.toFixed(6)} latencyMs=${row.latency}`,
+      `agent ${agent}: calls=${row.calls} in=${row.inTok} out=${row.outTok} reasoning=${row.reasoning} costUsd=${row.cost.toFixed(6)} latencyMs=${row.latency}`,
     );
   }
   for (const event of numeric) {

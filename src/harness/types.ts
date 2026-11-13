@@ -80,6 +80,11 @@ export interface ModelUsage {
   readonly cacheHitTokens?: number;
   /** Cache miss tokens — prompt content that missed the provider's KV-cache. */
   readonly cacheMissTokens?: number;
+  /**
+   * Reasoning tokens the provider counted inside `completionTokens`.
+   * Absent when the provider did not report a split.
+   */
+  readonly reasoningTokens?: number;
 }
 
 /** Trace payload recorded after each provider model call. */

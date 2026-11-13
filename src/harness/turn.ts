@@ -575,6 +575,7 @@ function parseModelUsage(value: unknown): ModelUsage | undefined {
     return undefined;
   }
 
+  const reasoningTokens = readNumberAlias(value, "reasoningTokens", "reasoning_tokens");
   return {
     promptTokens: readNumberAlias(value, "promptTokens", "prompt_tokens") ?? 0,
     completionTokens:
@@ -590,6 +591,7 @@ function parseModelUsage(value: unknown): ModelUsage | undefined {
       "cacheMissTokens",
       "prompt_cache_miss_tokens",
     ),
+    ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
   };
 }
 

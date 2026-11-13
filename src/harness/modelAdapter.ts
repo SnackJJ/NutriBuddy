@@ -254,6 +254,7 @@ interface ChatCompletionUsage {
   readonly prompt_cache_miss_tokens?: number;
   /** OpenAI-compatible gateways report only the hit count, nested. */
   readonly prompt_tokens_details?: { readonly cached_tokens?: number };
+  readonly completion_tokens_details?: { readonly reasoning_tokens?: number };
 }
 
 interface ChatCompletionToolCall {
@@ -337,6 +338,12 @@ function buildRequestBody(
 
   if (profile.sendsThinking) {
     body.thinking = thinkingConfig(req.thinking);
+    // DeepSeek bills reasoning inside completion_tokens and thinks by default.
+    // `type: disabled` is the switch; `reasoning_effort: none` is the same
+    // request in the effort field, sent only to the direct API.
+    if (!req.thinking && profile.id === "deepseek") {
+      body.reasoning_effort = "none";
+    }
   }
 
   if (req.tools && req.tools.length > 0) {
@@ -361,12 +368,14 @@ function parseUsage(usage?: ChatCompletionUsage): ModelUsage | undefined {
     usage.prompt_cache_miss_tokens ??
     (cacheHit !== undefined ? Math.max(0, promptTokens - cacheHit) : undefined);
 
+  const reasoningTokens = usage.completion_tokens_details?.reasoning_tokens;
   return {
     promptTokens,
     completionTokens: usage.completion_tokens ?? 0,
     totalTokens: usage.total_tokens,
     cacheHitTokens: cacheHit,
     cacheMissTokens: cacheMiss,
+    ...(typeof reasoningTokens === "number" ? { reasoningTokens } : {}),
   };
 }
 

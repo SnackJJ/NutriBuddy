@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
-import { createDelegateHandlers } from "@/agent/orchestration/delegates";
+import { createDelegateHandlers, DELEGATE_TASK_MAX_CHARS } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
 import { consumeTurn, turn, type AnyTurnEvent } from "@/harness/turn";
 import { Tracer } from "@/harness/tracer";
@@ -240,5 +240,29 @@ describe("delegate cache", () => {
     });
     expect(mealCalls).toBe(2);
     expect(cached).toHaveLength(1);
+  });
+
+  it("rejects a brief longer than the task limit before calling the model", async () => {
+    const built = createDelegateHandlers({
+      ctx: {
+        adapter: {
+          generate: async () => {
+            throw new Error("model should not be called");
+          },
+        },
+        ledger: createFactLedger(),
+        artifacts: createArtifactStore(),
+        parentSpanId: "parent",
+      },
+    });
+    const handler = built.tools.get("delegate_meal_logging");
+    if (!handler) throw new Error("missing meal logger");
+    const outcome = await handler({ task: "x".repeat(DELEGATE_TASK_MAX_CHARS + 1) });
+    if (typeof outcome === "string" || outcome.kind !== "ok") throw new Error("expected an ok outcome");
+    const data = outcome.data;
+    const record: Record<string, unknown> =
+      data && typeof data === "object" && !Array.isArray(data) ? { ...data } : {};
+    expect(record.status).toBe("failed");
+    expect(String(record.reason ?? "")).toContain("brief rejected");
   });
 });
