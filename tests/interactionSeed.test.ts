@@ -114,11 +114,13 @@ describe("README", () => {
     }
   });
 
-  it("states the three invariants the harness exists for", () => {
-    expect(readme).toContain("三条不变量");
-    expect(readme).toMatch(/数字只能来自目录事实/);
-    expect(readme).toMatch(/实体只能由 resolver 铸造/);
-    expect(readme).toMatch(/写入只能来自用户确认过的提案/);
+  it("states the five invariants the harness exists for", () => {
+    expect(readme).toContain("五条不变量");
+    expect(readme).toMatch(/数字只来自确定性代码/);
+    expect(readme).toMatch(/写入只来自用户确认过的不可变 proposal/);
+    expect(readme).toMatch(/过敏和药物相互作用由确定性 gate/);
+    expect(readme).toMatch(/依据层不发明数字/);
+    expect(readme).toMatch(/一个 `turn` 测试接缝/);
   });
 
   it("says where the numbers come from, including that both arms get the same profile", () => {
