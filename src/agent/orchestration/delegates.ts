@@ -417,4 +417,31 @@ export function createDelegateHandlers(deps: DelegateDeps): DelegateBundle {
   return { tools, schemas: DELEGATE_TOOL_SCHEMAS };
 }
 
+async function runSpec<Artifact>(
+  spec: SubagentSpec<Artifact>,
+  brief: string,
+  deps: DelegateDeps,
+): Promise<HandlerOutcome> {
+  const result = await runSubagent(spec, { task: brief }, deps.ctx);
+  return pack(result, false, deps.ctx.ledger);
+}
+
+export async function runAgent(
+  agent: "meal_logger" | "evidence_researcher" | "planner",
+  brief: string,
+  deps: DelegateDeps,
+): Promise<HandlerOutcome> {
+  try {
+    if (agent === "meal_logger") return await runSpec(mealSpec(deps), brief, deps);
+    if (agent === "evidence_researcher") return await runSpec(evidenceSpec(deps), brief, deps);
+    return await runSpec(planSpec(deps), brief, deps);
+  } catch (error) {
+    return ok({
+      status: "failed",
+      reason: error instanceof Error ? error.message : String(error),
+      childModelCalls: [],
+    });
+  }
+}
+
 export type { ChildModelCall };
