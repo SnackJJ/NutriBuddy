@@ -30,6 +30,15 @@ export interface SubagentSpec<Artifact> {
   readonly budget: SubagentBudget;
   /** Extra check after zod. Return a reason to reject the artifact. */
   readonly validate?: (artifact: Artifact, ledger: FactLedger) => Promise<string | null> | string | null;
+  /**
+   * Register facts the artifact is allowed to cite, before the numeric check.
+   * Return a reason to reject the artifact without writing those facts.
+   */
+  readonly ground?: (
+    artifact: Artifact,
+    ledger: FactLedger,
+    scope: { readonly agent: string; readonly spanId: string },
+  ) => Promise<string | null> | string | null;
 }
 
 export interface ChildModelCall {
@@ -181,6 +190,7 @@ export async function runSubagent<Artifact>(
   const used = { n: 0, hit: false };
   const tracer = new Tracer();
   let accepted: Artifact | undefined;
+  let lastReject = "";
   const tools = new Map<string, ToolHandler>();
   for (const [name, handler] of spec.tools) {
     tools.set(name, recordingTool(name, handler, ctx.ledger, spec.name, spanId));
@@ -195,6 +205,13 @@ export async function runSubagent<Artifact>(
       };
       return outcome;
     }
+    if (spec.ground) {
+      const grounded = await spec.ground(parsed.data, ctx.ledger, { agent: spec.name, spanId });
+      if (grounded) {
+        lastReject = grounded;
+        return { kind: "typed_error", message: grounded, data: null } satisfies HandlerOutcome;
+      }
+    }
     const prose = proseOf(parsed.data);
     const ids: string[] = [];
     factIdsIn(parsed.data, ids);
@@ -204,14 +221,16 @@ export async function runSubagent<Artifact>(
       facts: ctx.ledger.all().filter((fact) => ids.includes(fact.factId)),
     });
     if (!numeric.passed) {
+      lastReject = numeric.reasons.join(" ");
       return {
         kind: "typed_error",
-        message: numeric.reasons.join(" "),
+        message: lastReject,
         data: null,
       } satisfies HandlerOutcome;
     }
     const extra = spec.validate ? await spec.validate(parsed.data, ctx.ledger) : null;
     if (extra) {
+      lastReject = extra;
       return { kind: "typed_error", message: extra, data: null } satisfies HandlerOutcome;
     }
     accepted = parsed.data;
@@ -263,7 +282,7 @@ export async function runSubagent<Artifact>(
   if (accepted === undefined) {
     const reason = used.hit
       ? `${spec.name} failed: token budget exceeded`
-      : `${spec.name} failed: no valid artifact within ${spec.budget.maxSteps} steps`;
+      : `${spec.name} failed: no valid artifact within ${spec.budget.maxSteps} steps${lastReject ? `: ${lastReject}` : ""}`;
     return { status: "failed", reason, childModelCalls };
   }
 

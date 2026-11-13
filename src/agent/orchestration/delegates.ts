@@ -12,6 +12,7 @@ import type { HandlerOutcome, JsonValue } from "@/harness/toolOutcome";
 import type { ToolHandler, ToolSchema } from "@/harness/types";
 import type { PortionLookup } from "./portionLookup";
 import { createDelegateCache, normalizeBrief, type DelegateCache } from "./delegateCache";
+import { groundClaimNumbers } from "./citationFacts";
 import { runSubagent, type ChildModelCall, type SubagentContext, type SubagentSpec } from "./runSubagent";
 
 const BUDGET = { maxSteps: 6, maxTokens: 8000 };
@@ -165,13 +166,18 @@ function evidenceTools(deps: DelegateDeps): {
   tools: Map<string, ToolHandler>;
   schemas: ToolSchema[];
   found: string[];
+  texts: Map<string, string>;
 } {
   const found: string[] = [];
+  const texts = new Map<string, string>();
   const tools = new Map<string, ToolHandler>();
   tools.set("search_evidence", async (args) => {
     if (!deps.searchEvidence) return toolError("retrieval unavailable");
     const hits = await deps.searchEvidence(String(args.query ?? ""));
-    for (const hit of hits) found.push(hit.sectionId);
+    for (const hit of hits) {
+      found.push(hit.sectionId);
+      texts.set(hit.sectionId, hit.text);
+    }
     return ok({
       hits: hits.map((hit) => ({
         sectionId: hit.sectionId,
@@ -190,6 +196,7 @@ function evidenceTools(deps: DelegateDeps): {
       }),
     ],
     found,
+    texts,
   };
 }
 
@@ -277,7 +284,9 @@ function evidenceSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof evidenceA
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the evidence_researcher. Call search_evidence and cite only sections it returned. Claims do not invent numbers.",
+      "You are the evidence_researcher. Call search_evidence and cite only sections it returned. A number in a claim must appear with the same unit in a cited section.",
+    ground: (artifact, ledger, scope) =>
+      groundClaimNumbers(artifact.claims, artifact.citations, built.texts, ledger, scope),
     validate: async (artifact) => {
       if (!deps.citationRegistry) return "citation registry unavailable";
       let entries;
