@@ -20,5 +20,6 @@ export default defineConfig({
   },
   test: {
     exclude: ["**/node_modules/**", "**/dist/**", "**/.next/**", "**/.sandcastle/**", "**/.claude/**", "**/archive/**"],
+    globalSetup: ["./tests/globalSetup.ts"],
   },
 });

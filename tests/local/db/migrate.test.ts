@@ -61,7 +61,7 @@ describe("local PGlite migration replay (D2)", () => {
   let local: LocalDatabase;
 
   beforeAll(async () => {
-    local = await openLocalDatabase();
+    local = await openLocalDatabase({ fresh: true });
   }, 60_000);
 
   afterAll(async () => {

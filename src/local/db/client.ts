@@ -12,6 +12,7 @@ import { vector } from "@electric-sql/pglite-pgvector";
 import { installSerializedAccess, withExclusiveAccess } from "./access";
 import { applyLocalSchema, type ApplyLocalSchemaOptions } from "./migrate";
 import { assertUuid, LOCAL_SUBJECT_ID } from "./prelude";
+import { loadSchemaSnapshotBlob } from "./snapshot";
 
 export interface OpenLocalDatabaseOptions extends ApplyLocalSchemaOptions {
   /**
@@ -20,6 +21,12 @@ export interface OpenLocalDatabaseOptions extends ApplyLocalSchemaOptions {
    * missing; re-opening an initialised directory applies no migrations.
    */
   readonly dataDir?: string;
+  /**
+   * Ignore the prebuilt schema tarball and replay migrations into an empty
+   * database. The migration-replay test needs this; every other in-memory open
+   * clones the tarball vitest's globalSetup wrote.
+   */
+  readonly fresh?: boolean;
 }
 
 /** Handle returned by `openLocalDatabase`. */
@@ -57,22 +64,31 @@ const PGLITE_PARSERS = {
  * migrations.
  *
  * Filesystem mode: `openLocalDatabase({ dataDir: "/path/to/state" })`.
- * Memory mode: `openLocalDatabase()` — every test/instance starts empty.
+ * Memory mode: `openLocalDatabase()` — clones the schema snapshot when one
+ * exists, otherwise replays migrations into an empty database.
  */
 export async function openLocalDatabase(
   options: OpenLocalDatabaseOptions = {},
 ): Promise<LocalDatabase> {
+  const snapshot =
+    options.dataDir || options.fresh ? undefined : await loadSchemaSnapshotBlob(options.migrationsDir);
   // `"memory://"` is PGlite's in-memory marker and is the default, so it is
   // passed through rather than special-cased.
-  const db = options.dataDir
-    ? new PGlite(options.dataDir, {
+  const db = snapshot
+    ? new PGlite({
         extensions: EXTENSIONS,
         parsers: PGLITE_PARSERS,
+        loadDataDir: snapshot,
       })
-    : new PGlite({
-        extensions: EXTENSIONS,
-        parsers: PGLITE_PARSERS,
-      });
+    : options.dataDir
+      ? new PGlite(options.dataDir, {
+          extensions: EXTENSIONS,
+          parsers: PGLITE_PARSERS,
+        })
+      : new PGlite({
+          extensions: EXTENSIONS,
+          parsers: PGLITE_PARSERS,
+        });
 
   await db.waitReady;
   // One connection, connection-level role/GUC state: every statement from here

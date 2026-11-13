@@ -14,6 +14,10 @@
 // Serial by construction (one PGlite instance, one `openLocalDatabase`, tests run
 // in file order): the WASM Postgres peaks around a gigabyte, so a second parallel
 // instance in the same file is the OOM this file must not cause.
+//
+// The schema itself is not replayed here. Vitest's globalSetup dumps one migrated
+// data directory, and this open loads that tarball. Replaying 20 migrations in
+// every file at once is what blew the 10s hook budget.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createCatalog, SEED_FOODS, type Catalog } from "@/catalog";
