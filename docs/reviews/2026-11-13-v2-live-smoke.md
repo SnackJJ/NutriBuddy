@@ -37,18 +37,18 @@ Provider input tokens are the sum across orchestrator calls. Each `context_assem
 
 One deepseek run after the placeholder render, rewrite-only retry, day-budget tool, range matching, and thinking defaulting to off. Attempt 1, exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. Reply 710 characters, not pasted. `stablePrefix=9817`, inside the 12288 ceiling (the prefix is the cache key and is not cut). No numeric-gate block. Delegates once each: `delegate_meal_logging`, `delegate_evidence_research`, `delegate_planning`. `cached delegates: 0`.
 
-| | M5 | M6 | M7 | M8 | M9 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| orchestrator calls | 4 | 13 | 6 | 7 | 4 |
-| input tokens | 51344 | 219610 | 111336 | 117085 | 26827 |
-| output tokens | 9978 | 34074 | 18484 | 35834 | 4108 |
-| of which reasoning | — | — | — | 33052 | 0 |
-| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 | 0.007334 |
-| latency (ms) | 144852 | 371515 | 177090 | 331388 | 23436 |
-| 整轮延迟 (ms) | — | — | — | — | — |
-| delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each | meal, evidence, plan, once each | meal, evidence, plan, once each |
-| numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite | 1 block (2000 IU, 800 IU), then pass | 1 block (500 kcal, 600 kcal), then pass |
-| thinking | on | on | off | off, plus reasoning_effort none | off, flash |
+| | M5 | M6 | M7 | M8 | M9 | M10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator calls | 4 | 13 | 6 | 7 | 4 | 2 |
+| input tokens | 51344 | 219610 | 111336 | 117085 | 26827 | 8471 |
+| output tokens | 9978 | 34074 | 18484 | 35834 | 4108 | 742 |
+| of which reasoning | — | — | — | 33052 | 0 | 0 |
+| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 | 0.007334 | 0.000684 |
+| latency (ms) | 144852 | 371515 | 177090 | 331388 | 23436 | 6359 |
+| 整轮延迟 (ms) | — | — | — | — | — | 35517 |
+| delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each | meal, evidence, plan, once each | meal, evidence, plan, once each | meal, evidence, plan, once each |
+| numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite | 1 block (2000 IU, 800 IU), then pass | 1 block (500 kcal, 600 kcal), then pass | pass, no rewrite |
+| thinking | on | on | off | off, plus reasoning_effort none | off, flash | off, flash |
 
 `整轮延迟` is `turn_end.timings.wallClockMs` (`turn_start` to `turn_end`). M5–M9 did not record it. The latency row is the sum of the orchestrator's model-call time.
 
@@ -98,3 +98,16 @@ One deepseek run after the deterministic route, execute, and compose path. `NUTR
 Orchestrator calls were 4, not 2. Latency 23436 ms is under 60 s. Cost $0.007334 is under M5's $0.033348. The numeric gate blocked `500 kcal` and `600 kcal`, then passed. Three context steps share prefix 7715, and the conversation section grows from 0 to 1367 to 1705 tokens. Those are the compose call and two rewrite rounds. With the route call, that is 4 orchestrator calls. The delegates were not run again. Reasoning tokens were 0 on every agent.
 
 Scripted `npm run eval:report -- --compare 2026-11-13T03-13-06Z-35f236f` was comparable, with 0 regressions. `datasetHash` stayed `ef349b5016e4aaa6`.
+
+## M10
+
+One deepseek run after the fact list sat next to the `submit_answer` instruction and a blocked number was named back to a fact id. Attempt 1, exit 0. HTTP 200. One terminal, `stopReason: end_turn`. Reply 955 characters, not pasted. `stablePrefix=7715`. Delegates once each. Briefs: meal 48 characters, evidence 63, planning 88. `cached delegates: 0`.
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 2 | 8471 | 742 | 0 | 0.000684 | 6359 |
+| meal_logger | 6 | 7767 | 1946 | 0 | 0.001605 | 10665 |
+| evidence_researcher | 4 | 15879 | 2878 | 0 | 0.003978 | 14526 |
+| planner | 6 | 8708 | 2459 | 0 | 0.001987 | 14213 |
+
+Rewrites were 0, inside the target of ≤1. The numeric gate passed on the first compose. Orchestrator calls were 2: one route and one compose. One context step used prefix 7715 and conversation 0; the route call does not emit `context_assembled`. Model-call latency was 6359 ms. Whole-turn wall clock was 35517 ms (`routeMs` 1687, `executeMs` 29080, `composeMs` 4721). Cost was $0.000684. Reasoning tokens were 0 on every agent.
