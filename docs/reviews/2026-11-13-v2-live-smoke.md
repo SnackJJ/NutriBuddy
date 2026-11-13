@@ -15,3 +15,20 @@ Two runs, then stop.
 | planner | 10 | 9522 | 1516 | 0.001561 | 16567 |
 
 The first numeric-gate verdict blocked two IU figures (`0 IU`, `800 IU`) that were not on the fact ledger. The retry passed: "All numeric facts trace to the fact ledger". The reply was 919 characters and is not pasted here.
+
+## After M6
+
+One more deepseek run of the same command, attempt 1, exit 0. `NUTRIBUDDY_ORCHESTRATOR_TIER` and `NUTRIBUDDY_ORCHESTRATOR_THINKING` were unset, so both deepseek rows are pro with thinking on. HTTP 200. Exactly one terminal event, `stopReason: write_proposal`. The reply was 843 characters and is not pasted here.
+
+Delegates ran again, on different task text, so the per-turn brief cache did not hit (`cached delegates: 0`): `delegate_meal_logging`, `delegate_evidence_research`, `delegate_meal_logging`, `delegate_evidence_research`, `delegate_planning`, `delegate_meal_logging`, `delegate_evidence_research`.
+
+| agent | calls | input tokens | output tokens | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 13 | 219610 | 34074 | 0.086397 | 371515 |
+| meal_logger | 18 | 24815 | 5523 | 0.004720 | 33773 |
+| evidence_researcher | 10 | 40610 | 5407 | 0.011642 | 33281 |
+| planner | 6 | 7842 | 1458 | 0.001260 | 12531 |
+
+The numeric gate blocked twice, then passed. The first block listed `332.5 kcal`, `0 IU`, `800 IU`, `466 kcal`, `53 g`, `799 kcal`, `1900 kcal`, and `1101 kcal`. The second block was still `0 IU` and `800 IU`. The third verdict was "All numeric facts trace to the fact ledger". `800 IU` appears in the ODS vitamin D sections as a parenthetical (`20 mcg (800 IU)`) or inside a range, and this run did not ledger it before the orchestrator wrote it. The pass came after those figures left the prose.
+
+Provider input tokens are the sum across orchestrator calls. Each `context_assembled` step reports `stablePrefix=9792` over the 8192 budget (pinned region, not cut) and `turnInput=1453`. The earlier 51344 is about four calls of that prefix plus the turn input, the growing transcript, and the tool schemas the provider counts. After the digest, the transcript on the second step of the first attempt is 93 tokens, so child artifacts are no longer the bulk of a call. Thirteen calls still resend the 9792-token prefix (about 127k of 219610). Transcript tokens then grow inside an attempt (up to 2293, 811, and 2409) from later tool chatter. Cost and latency are worse on the same tier and thinking setting: orchestrator 4 calls / 51344 in / 9978 out / $0.033348 / 145 s, versus 13 / 219610 / 34074 / $0.086397 / 372 s.

@@ -100,7 +100,27 @@ function summarize(events: readonly AnyTurnEvent[], frames: readonly Record<stri
   );
   console.log(`terminal events: ${terminals.length}`);
   console.log(`stopReason: ${terminals.at(-1)?.type === "turn_end" ? terminals.at(-1)?.result.stopReason : "none"}`);
+  const cached = events.filter((event) => {
+    if (event.type !== "step" || event.agentEvent.type !== "observe") return false;
+    const outcome = event.agentEvent.toolOutcome;
+    return (
+      outcome?.kind === "ok" &&
+      typeof outcome.data === "object" &&
+      outcome.data !== null &&
+      !Array.isArray(outcome.data) &&
+      (outcome.data as { cached?: unknown }).cached === true
+    );
+  }).length;
   console.log(`delegates: ${delegates.join(", ") || "(none)"}`);
+  console.log(`cached delegates: ${cached}`);
+  for (const event of events) {
+    if (event.type !== "context_assembled") continue;
+    if (event.agent && event.agent !== "orchestrator") continue;
+    const parts = event.sections
+      .map((section) => `${section.name}=${section.tokens}${section.overBudget ? " over" : ""}`)
+      .join(" ");
+    console.log(`context step ${event.step}: ${parts}`);
+  }
   for (const [agent, row] of byAgent) {
     console.log(
       `agent ${agent}: calls=${row.calls} in=${row.inTok} out=${row.outTok} costUsd=${row.cost.toFixed(6)} latencyMs=${row.latency}`,
