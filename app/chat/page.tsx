@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import type { ChatMessage, WriteProposalData } from "@/harness/types";
+import { pendingMemoryCard, projectArtifactCards } from "@/lib/artifactCards";
 import { extractSources, friendlyToolName } from "@/lib/chatHelpers";
 import { delegateProgressLabel, noteDelegateProgress, type DelegateProgress } from "@/lib/delegateProgress";
 import {
@@ -403,34 +404,13 @@ function applyTerminalResult(
   if (artifacts.length > 0) {
     state.artifacts = [...artifacts];
     const seen = new Set(state.citations.map((citation) => citation.sectionId));
-    for (const artifact of artifacts) {
-      const payload = artifact.payload;
-      if (!payload || typeof payload !== "object") continue;
-      const record = payload as { kind?: unknown; citations?: unknown; items?: unknown };
-      if (record.kind === "evidence" && Array.isArray(record.citations)) {
-        for (const citation of record.citations) {
-          if (!citation || typeof citation !== "object") continue;
-          const row = citation as { sectionId?: unknown; sourceId?: unknown; docVersion?: unknown; quote?: unknown };
-          if (typeof row.sectionId !== "string" || seen.has(row.sectionId)) continue;
-          if (typeof row.sourceId !== "string" || typeof row.docVersion !== "string") continue;
-          seen.add(row.sectionId);
-          state.citations.push({
-            sectionId: row.sectionId,
-            sourceId: row.sourceId,
-            docVersion: row.docVersion,
-            ...(typeof row.quote === "string" ? { quote: row.quote } : {}),
-          });
-        }
-      }
-      if (record.kind === "plan" && Array.isArray(record.items)) {
-        state.plans = record.items.flatMap((item) => {
-          if (!item || typeof item !== "object") return [];
-          const row = item as { label?: unknown; detail?: unknown };
-          if (typeof row.label !== "string" || typeof row.detail !== "string") return [];
-          return [{ label: row.label, detail: row.detail }];
-        });
-      }
+    const projected = projectArtifactCards(artifacts, new Date().toISOString());
+    for (const citation of projected.citations) {
+      if (seen.has(citation.sectionId)) continue;
+      seen.add(citation.sectionId);
+      state.citations.push(citation);
     }
+    if (projected.plans.length > 0) state.plans = [...projected.plans];
   }
 }
 
@@ -582,27 +562,7 @@ function ToolBanner({ tool }: { tool: string }) {
 }
 
 function mealArtifacts(artifacts: readonly StreamArtifact[] | undefined): WriteProposalData[] {
-  const cards: WriteProposalData[] = [];
-  for (const artifact of artifacts ?? []) {
-    if (!artifact.payload || typeof artifact.payload !== "object") continue;
-    const payload = artifact.payload as { kind?: unknown; proposals?: unknown };
-    if (payload.kind !== "meal_proposal" || !Array.isArray(payload.proposals)) continue;
-    for (const item of payload.proposals) {
-      if (!item || typeof item !== "object") continue;
-      const row = item as { proposalId?: unknown; foodName?: unknown; portionG?: unknown; mealType?: unknown };
-      if (typeof row.proposalId !== "string" || typeof row.foodName !== "string") continue;
-      if (typeof row.portionG !== "number") continue;
-      cards.push({
-        proposalId: row.proposalId,
-        foodName: row.foodName,
-        portionG: row.portionG,
-        mealType: typeof row.mealType === "string" ? row.mealType : "breakfast",
-        nutritionSource: "catalog",
-        createdAt: new Date().toISOString(),
-      });
-    }
-  }
-  return cards;
+  return [...projectArtifactCards(artifacts, new Date().toISOString()).proposals];
 }
 
 /** A single chat message bubble. */
@@ -1505,8 +1465,11 @@ export default function ChatPage() {
         headers: authHeader(session),
       });
       if (!res.ok) return;
-      const body = (await res.json()) as { memories?: PendingMemory[] };
-      setPendingMemories(body.memories ?? []);
+      const body = (await res.json()) as { memories?: unknown[] };
+      setPendingMemories((body.memories ?? []).flatMap((row) => {
+        const card = pendingMemoryCard(row);
+        return card ? [card] : [];
+      }));
     } catch {
       // The list is best-effort; chat still works.
     }

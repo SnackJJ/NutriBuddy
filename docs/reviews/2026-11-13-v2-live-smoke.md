@@ -37,16 +37,17 @@ Provider input tokens are the sum across orchestrator calls. Each `context_assem
 
 One deepseek run after the placeholder render, rewrite-only retry, day-budget tool, range matching, and thinking defaulting to off. Attempt 1, exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. Reply 710 characters, not pasted. `stablePrefix=9817`, inside the 12288 ceiling (the prefix is the cache key and is not cut). No numeric-gate block. Delegates once each: `delegate_meal_logging`, `delegate_evidence_research`, `delegate_planning`. `cached delegates: 0`.
 
-| | M5 | M6 | M7 |
-| --- | ---: | ---: | ---: |
-| orchestrator calls | 4 | 13 | 6 |
-| input tokens | 51344 | 219610 | 111336 |
-| output tokens | 9978 | 34074 | 18484 |
-| cost (USD) | 0.033348 | 0.086397 | 0.046236 |
-| latency (ms) | 144852 | 371515 | 177090 |
-| delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each |
-| numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite |
-| thinking | on | on | off |
+| | M5 | M6 | M7 | M8 |
+| --- | ---: | ---: | ---: | ---: |
+| orchestrator calls | 4 | 13 | 6 | 7 |
+| input tokens | 51344 | 219610 | 111336 | 117085 |
+| output tokens | 9978 | 34074 | 18484 | 35834 |
+| of which reasoning | — | — | — | 33052 |
+| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 |
+| latency (ms) | 144852 | 371515 | 177090 | 331388 |
+| delegate list | meal, evidence, plan, then the same three | meal ×3, evidence ×3, plan ×1 | meal, evidence, plan, once each | meal, evidence, plan, once each |
+| numeric gate | 1 block, then pass | 2 blocks, then pass | pass, no rewrite | 1 block (2000 IU, 800 IU), then pass |
+| thinking | on | on | off | off, plus reasoning_effort none |
 
 | agent | calls | input tokens | output tokens | cost (USD) | latency (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -66,3 +67,16 @@ The transcript section counts `message.content` only. After the first orchestrat
 Two stores sit outside that counter. Tool-call `arguments` are provider output and are resent on the next call, but they were not part of `content`, so a long `task` would not show up as transcript tokens. DeepSeek also folds `completion_tokens_details.reasoning_tokens` into `completion_tokens`, and the M7 `model_call` events did not keep that field. Thinking was requested off. The log cannot say which of those two held the 18484.
 
 The brief is now one sentence, capped at 400 characters, and a longer task is rejected before the subagent runs. Direct DeepSeek calls with thinking off also send `reasoning_effort: "none"`. Usage keeps `reasoningTokens` when the provider reports it, and the transcript section counts tool-call arguments, so the next smoke can split a long brief from reasoning.
+
+## M8
+
+One deepseek run after the brief cap, the reasoning split, the same-response delegation prompt, and delegate progress on the chat stream. Attempt 1, exit 0. HTTP 200. One terminal, `stopReason: end_turn`. Reply 500 characters, not pasted. `stablePrefix=9892`, inside the 12288 ceiling. Delegates once each. Briefs were short: meal 30 characters, evidence 46, planning 83. `cached delegates: 0`.
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 7 | 117085 | 35834 | 33052 | 0.087572 | 331388 |
+| meal_logger | 6 | 7020 | 1350 | 0 | 0.001242 | 9263 |
+| evidence_researcher | 4 | 20331 | 2875 | 0 | 0.004868 | 12810 |
+| planner | 6 | 6622 | 1460 | 0 | 0.001371 | 11721 |
+
+The acceptance checks missed. Orchestrator calls were 7, not ≤3, and 331 s is above M5's 145 s. The briefs are not the output-token pile: 33052 of the 35834 completion tokens are `reasoning_tokens`. Flash subagents on the same turn reported reasoning 0 with thinking off. Pro was asked for `thinking: {type: disabled}` and `reasoning_effort: none`, and still billed that reasoning. That is most of the latency. The numeric gate blocked once (`2,000 IU`, `800 IU`) and then passed. The three delegates were not repeated. Five context steps used the full prefix (9892); two later steps used prefix 7839. Context steps are not labeled by agent, so those two are not counted as a second rewrite.
