@@ -49,13 +49,13 @@ describe("orchestrator cost", () => {
   });
 
   it("reads the orchestrator tier and thinking from the environment", () => {
-    expect(readOrchestratorConfig({})).toEqual({ tier: "pro", thinking: false });
+    expect(readOrchestratorConfig({})).toEqual({ tier: "flash", thinking: false });
     expect(readOrchestratorConfig({ NUTRIBUDDY_ORCHESTRATOR_TIER: "flash" })).toEqual({
       tier: "flash",
       thinking: false,
     });
     expect(readOrchestratorConfig({ NUTRIBUDDY_ORCHESTRATOR_THINKING: "on" })).toEqual({
-      tier: "pro",
+      tier: "flash",
       thinking: true,
     });
     expect(

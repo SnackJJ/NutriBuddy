@@ -52,3 +52,9 @@
 ## 明确不做
 
 LangGraph / CrewAI 式图编排框架；子 agent 互相直接通信；运行时自改 system prompt；不经确认的记忆写入；照片识别；设备端推理。
+
+## 修订记录
+
+2026-11-13（M9）。编排者的 route 与 compose 默认 flash，thinking 关。`NUTRIBUDDY_ORCHESTRATOR_TIER=pro` 仍可改回 pro。
+
+M8 的 deepseek 冒烟里，编排者是 pro，请求已带 thinking disabled 和 `reasoning_effort: none`。7 次调用、331 s，35834 个输出 token 里 33052 是 reasoning，并按输出计费。同一次 turn 的 flash 子 agent reasoning 为 0。pro 在这组请求参数下仍会生成并计费推理，所以默认不用它。

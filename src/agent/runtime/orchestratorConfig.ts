@@ -1,6 +1,7 @@
-// The chat route's orchestrator. Tier defaults to pro. Thinking defaults to
+// The chat route's orchestrator. Tier defaults to flash. Thinking defaults to
 // off: this agent routes and narrates, and the subagents keep their own
-// setting. Set NUTRIBUDDY_ORCHESTRATOR_THINKING=on to turn it back on.
+// setting. Set NUTRIBUDDY_ORCHESTRATOR_TIER=pro or NUTRIBUDDY_ORCHESTRATOR_THINKING=on
+// to change either one.
 
 import type { ModelTier } from "@/harness/types";
 
@@ -13,7 +14,7 @@ export function readOrchestratorConfig(
   env: Readonly<Record<string, string | undefined>>,
 ): OrchestratorSetting {
   const tierRaw = env.NUTRIBUDDY_ORCHESTRATOR_TIER?.trim().toLowerCase();
-  const tier: ModelTier = tierRaw === "flash" ? "flash" : "pro";
+  const tier: ModelTier = tierRaw === "pro" ? "pro" : "flash";
   const thinkingRaw = env.NUTRIBUDDY_ORCHESTRATOR_THINKING?.trim().toLowerCase();
   const thinking = thinkingRaw === "1" || thinkingRaw === "true" || thinkingRaw === "on";
   return { tier, thinking };
