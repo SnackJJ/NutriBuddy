@@ -349,6 +349,9 @@ function buildRequestBody(
   if (req.tools && req.tools.length > 0) {
     body.tools = req.tools;
   }
+  if (req.toolChoice !== undefined) {
+    body.tool_choice = req.toolChoice;
+  }
 
   return body;
 }

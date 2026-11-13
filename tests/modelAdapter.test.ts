@@ -169,6 +169,20 @@ describe("DeepSeekAdapter", () => {
     expect(captured?.reasoning_effort).toBe("none");
   });
 
+  it("sends tool_choice when the request names one", async () => {
+    let captured: Record<string, unknown> | undefined;
+    const adapter = new DeepSeekAdapter({
+      apiKey: "k",
+      fetchImpl: async (_url, init) => {
+        captured = JSON.parse(String(init?.body));
+        return okResponse("ok");
+      },
+    });
+    const choice = { type: "function" as const, function: { name: "plan_turn" } };
+    await adapter.generate({ model: "flash", thinking: false, messages: [], toolChoice: choice });
+    expect(captured?.tool_choice).toEqual(choice);
+  });
+
   // ─── tools schemas ─────────────────────────────────────────────────
 
   const LOG_MEAL_TOOL: ToolSchema = {

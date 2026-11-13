@@ -51,10 +51,19 @@ export interface ModelKnobs {
   readonly thinking: boolean;
 }
 
+/** OpenAI `tool_choice`. A named function forces that tool. */
+export type ToolChoice =
+  | "none"
+  | "auto"
+  | "required"
+  | { readonly type: "function"; readonly function: { readonly name: string } };
+
 export interface ModelRequest extends ModelKnobs {
   readonly messages: readonly ChatMessage[];
   /** Native function-calling tool schemas (OpenAI format). */
   readonly tools?: readonly ToolSchema[];
+  /** Sent only when set. Providers that ignore it still see `tools`. */
+  readonly toolChoice?: ToolChoice;
 }
 
 export interface ToolCall {
