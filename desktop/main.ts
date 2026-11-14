@@ -24,6 +24,7 @@ import path from "node:path";
 
 import { loadConfiguredCatalog } from "@/catalog";
 import { DeepSeekAdapter } from "@/harness/modelAdapter";
+import { closeAfterBackground } from "@/host/background";
 import type { ModelAdapter } from "@/harness/types";
 import type { HostPorts } from "@/host/ports";
 import { openLocalDatabase, type LocalDatabase } from "@/local/db";
@@ -41,6 +42,7 @@ import {
   registerNutribuddyProtocol,
   registerNutribuddyScheme,
   resolveUiDir,
+  getHostPorts,
   setHostPorts,
 } from "./router";
 import {
@@ -810,8 +812,10 @@ app.on("before-quit", (event) => {
   quitting = true;
   const database = localDatabase;
   localDatabase = null;
-  void database
-    .close()
+  void closeAfterBackground(
+    () => getHostPorts()?.whenBackgroundIdle?.() ?? Promise.resolve(),
+    () => database.close(),
+  )
     .catch((error) => {
       console.error("[desktop] failed to close the local database", error);
     })

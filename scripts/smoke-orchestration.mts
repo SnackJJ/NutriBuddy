@@ -13,6 +13,7 @@ import { createCatalog, SEED_FOODS } from "../src/catalog";
 import { COMPOUND_QUERY } from "../src/eval/orchestrationCases";
 import { DeepSeekAdapter, resolveProviderProfile } from "../src/harness/modelAdapter";
 import type { AnyTurnEvent } from "../src/harness/turn";
+import { closeAfterBackground } from "../src/host/background";
 import { chat } from "../src/host/routes/chat";
 import { createLocalEmbedder } from "../src/local/embedder";
 import { importCorpusIfNeeded } from "../src/local/corpusImport";
@@ -32,6 +33,7 @@ function keyName(providerId: string): string {
 
 async function once(): Promise<{ frames: Record<string, unknown>[]; events: AnyTurnEvent[] }> {
   const local = await openLocalDatabase();
+  let idle: (() => Promise<void>) | undefined;
   try {
     await importCorpusIfNeeded({
       db: local.db,
@@ -49,6 +51,7 @@ async function once(): Promise<{ frames: Record<string, unknown>[]; events: AnyT
       embed: createLocalEmbedder({ assetsDir: ASSETS_DIR }),
       createModelAdapter: () => new DeepSeekAdapter({ env: process.env }),
     });
+    idle = () => ports.whenBackgroundIdle?.() ?? Promise.resolve();
     const response = await chat(
       new Request("http://localhost/api/chat", {
         method: "POST",
@@ -73,7 +76,7 @@ async function once(): Promise<{ frames: Record<string, unknown>[]; events: AnyT
     console.log(`http ${response.status}`);
     return { frames, events };
   } finally {
-    await local.close();
+    await closeAfterBackground(idle ?? (() => Promise.resolve()), () => local.close());
   }
 }
 

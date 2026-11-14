@@ -190,6 +190,12 @@ export interface HostPorts {
   scheduleBackground?(work: Promise<void>): void;
 
   /**
+   * Resolves when every `scheduleBackground` job has settled.
+   * Close the local database only after this.
+   */
+  whenBackgroundIdle?(): Promise<void>;
+
+  /**
    * The pinned evidence set, loaded once per host instance (RFC 0011 §3.7).
    *
    * `null` means the registry was unavailable; the turn answers without

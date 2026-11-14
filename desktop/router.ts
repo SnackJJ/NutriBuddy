@@ -40,6 +40,10 @@ export function setHostPorts(ports: HostPorts): void {
   hostPorts = ports;
 }
 
+export function getHostPorts(): HostPorts | null {
+  return hostPorts;
+}
+
 /** Whether the composition root has finished building the local host. */
 export function isHostReady(): boolean {
   return hostPorts !== null;

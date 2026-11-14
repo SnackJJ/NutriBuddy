@@ -29,6 +29,7 @@
 // runner (D5) / retriever (D7) are used unconditionally rather than through the
 // cloud's `NUTRIBUDDY_QUERY_RUNNER` switch.
 
+import { createBackgroundQueue } from "@/host/background";
 import type { PGlite } from "@electric-sql/pglite";
 import {
   ALL_QUERY_TEMPLATES,
@@ -358,6 +359,8 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
     };
   }
 
+  const background = createBackgroundQueue((error) => console.error("[background] failed", error));
+
   return {
     catalog,
     queryCatalog,
@@ -384,7 +387,10 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
     createSummarizer: createFlashSummarizer,
     summaryCache: sharedSummaryCache,
     scheduleBackground(work) {
-      void work.catch((error) => console.error("[background] failed", error));
+      background.schedule(work);
+    },
+    whenBackgroundIdle() {
+      return background.whenIdle();
     },
 
     createModelAdapter() {
