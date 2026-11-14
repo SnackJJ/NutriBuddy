@@ -169,6 +169,20 @@ describe("DeepSeekAdapter", () => {
     expect(captured?.reasoning_effort).toBe("none");
   });
 
+  it("sends reasoning_effort off to the commandcode gateway when thinking is off", async () => {
+    let captured: Record<string, unknown> | undefined;
+    const adapter = new DeepSeekAdapter({
+      apiKey: "k",
+      env: { NUTRIBUDDY_MODEL_PROVIDER: "commandcode" },
+      fetchImpl: async (_url, init) => {
+        captured = JSON.parse(String(init?.body));
+        return okResponse("ok");
+      },
+    });
+    await adapter.generate({ model: "flash", thinking: false, messages: [] });
+    expect(captured?.reasoning_effort).toBe("off");
+  });
+
   it("sends tool_choice when the request names one", async () => {
     let captured: Record<string, unknown> | undefined;
     const adapter = new DeepSeekAdapter({

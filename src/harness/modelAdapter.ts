@@ -344,6 +344,12 @@ function buildRequestBody(
     if (!req.thinking && profile.id === "deepseek") {
       body.reasoning_effort = "none";
     }
+    // The commandcode gateway ignores `thinking` and keeps reasoning on; its
+    // switch is `reasoning_effort: off` ("none" is a 400 there). Probed
+    // 2026-11-15: reasoning_tokens 33 → 0 on v4.1-flash and v4-pro.
+    if (!req.thinking && profile.id === "commandcode") {
+      body.reasoning_effort = "off";
+    }
   }
 
   if (req.tools && req.tools.length > 0) {
