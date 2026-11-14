@@ -30,15 +30,17 @@ export const SUBAGENT_BUDGET = { maxSteps: 6, maxPromptTokens: 24_000, maxComple
 const mealArtifact = z.object({
   summary: z.string(),
   uncertainties: z.array(z.string()),
-  proposals: z.array(
-    z.object({
-      proposalId: z.string(),
-      foodName: z.string(),
-      portionG: z.number(),
-      factIds: z.array(z.string()),
-      mealType: z.string().optional(),
-    }),
-  ),
+  proposals: z
+    .array(
+      z.object({
+        proposalId: z.string(),
+        foodName: z.string(),
+        portionG: z.number(),
+        factIds: z.array(z.string()),
+        mealType: z.string().optional(),
+      }),
+    )
+    .min(1),
 });
 
 const evidenceArtifact = z.object({
@@ -268,7 +270,7 @@ function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the meal_logger. Search the catalog, read the portion dictionary for household words, and call log_meal so the result is a proposal. Never invent grams. In the summary, write a quantity as {{fact:id}} from the tool result. Do not type the digits.",
+      "You are the meal_logger. Look up each household portion, call log_meal with those grams, and copy every result into proposals (proposal_id, food_name, portion_g, and the portion fact id). proposals must not be empty. In the summary, write a quantity as {{fact:id}}. Do not type the digits.",
     validate: (artifact, ledger) => {
       const prose = artifact.proposals.map((proposal) => `${proposal.portionG} g`).join(" ");
       const ids = artifact.proposals.flatMap((proposal) => proposal.factIds);
@@ -295,7 +297,7 @@ function evidenceSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof evidenceA
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the evidence_researcher. Call search_evidence and cite only sections it returned. A number in a claim must appear with the same unit in a cited section.",
+      "You are the evidence_researcher. Call search_evidence and cite only sections it returned. A number in a claim must appear with the same unit in a cited section. If it does not, use a number the error lists, or remove the number.",
     ground: (artifact, ledger, scope) =>
       groundClaimNumbers(artifact.claims, artifact.citations, built.texts, ledger, scope),
     validate: async (artifact) => {
@@ -331,7 +333,7 @@ function planSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof planArtifact>
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the planner. Call compute_day_budget once, then return_artifact. Write a quantity as {{fact:id}} from that tool result. Do not type a number. If a number is rejected, the error names the placeholder to use.",
+      "You are the planner. Call compute_day_budget once, then return_artifact. Cite a kcal figure only as {{fact:id}} from that result. Do not type a digit or a gram weight; this tool has no portion facts. Name foods without amounts. If a number is rejected, delete it.",
     validate: planNumbersAreFactIds,
   };
 }

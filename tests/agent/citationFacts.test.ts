@@ -124,7 +124,9 @@ describe("citation facts", () => {
       throw new Error("expected a data object");
     }
     expect(outcome.data).toMatchObject({ status: "failed" });
-    expect(String((outcome.data as { reason?: unknown }).reason)).toContain("900");
+    const reason = String((outcome.data as { reason?: unknown }).reason);
+    expect(reason).toContain("900");
+    expect(reason).toContain("800");
     expect(ledger.all().some((fact) => fact.source.startsWith("citation:"))).toBe(false);
   });
 });

@@ -36,7 +36,9 @@ export function groundClaimNumbers(
         section.numbers.some((number) => number.unit === found.unit && number.value === found.value),
       );
       if (!hit) {
-        return `claim number ${found.raw} is not in a cited section`;
+        const stated = [...new Set(cited.flatMap((section) => section.numbers.map((number) => number.raw)))].slice(0, 8);
+        const hint = stated.length > 0 ? `cited sections state ${stated.join(", ")}` : "cited sections state no number with a unit";
+        return `claim number ${found.raw} is not in a cited section; ${hint}`;
       }
       pending.push({
         claim,
