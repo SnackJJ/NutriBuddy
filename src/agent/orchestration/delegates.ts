@@ -11,7 +11,7 @@ import type { HandlerOutcome, JsonValue } from "@/harness/toolOutcome";
 import type { ToolHandler, ToolSchema } from "@/harness/types";
 import type { PortionLookup } from "./portionLookup";
 import { groundClaimNumbers } from "./citationFacts";
-import { formatFactLine } from "./factText";
+import { formatFactLine, numericRewriteHints } from "./factText";
 import type { FactLedger } from "./ledger";
 import { runSubagent, type ChildModelCall, type SubagentContext, type SubagentSpec } from "./runSubagent";
 
@@ -245,7 +245,14 @@ function planNumbersAreFactIds(
     const bare = text.replace(FACT_PLACEHOLDER, " ");
     const literals = extractNumbersFromProse(bare);
     const first = literals[0];
-    if (first) return `plan number ${first.raw} must be a fact id`;
+    if (first) {
+      const unit = first.unit ? ` ${first.unit}` : "";
+      const reasons = [
+        `Ungrounded numeric fact: "${first.raw}" (value ${first.value}${unit}) does not trace to any fact ledger entry.`,
+      ];
+      const hints = numericRewriteHints(reasons, ledger.all());
+      return hints.length > 0 ? hints : `plan number ${first.raw} must be a fact id`;
+    }
   }
   return null;
 }
@@ -261,7 +268,7 @@ function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the meal_logger. Search the catalog, read the portion dictionary for household words, and call log_meal so the result is a proposal. Never invent grams.",
+      "You are the meal_logger. Search the catalog, read the portion dictionary for household words, and call log_meal so the result is a proposal. Never invent grams. In the summary, write a quantity as {{fact:id}} from the tool result. Do not type the digits.",
     validate: (artifact, ledger) => {
       const prose = artifact.proposals.map((proposal) => `${proposal.portionG} g`).join(" ");
       const ids = artifact.proposals.flatMap((proposal) => proposal.factIds);
@@ -270,7 +277,9 @@ function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>
         observations: [],
         facts: ledger.all().filter((fact) => ids.includes(fact.factId)),
       });
-      return check.passed ? null : check.reasons.join(" ");
+      if (check.passed) return null;
+      const hints = numericRewriteHints(check.reasons, ledger.all());
+      return hints.length > 0 ? `${check.reasons.join(" ")}\n${hints}` : check.reasons.join(" ");
     },
   };
 }
@@ -322,7 +331,7 @@ function planSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof planArtifact>
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the planner. Call compute_day_budget. Cite its fact ids. Write a quantity as {{fact:id}} or list the id in factIds. Do not type a number.",
+      "You are the planner. Call compute_day_budget once, then return_artifact. Write a quantity as {{fact:id}} from that tool result. Do not type a number. If a number is rejected, the error names the placeholder to use.",
     validate: planNumbersAreFactIds,
   };
 }

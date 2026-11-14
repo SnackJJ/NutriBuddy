@@ -11,6 +11,7 @@ import { Tracer } from "@/harness/tracer";
 import type { AgentEvent, ModelAdapter, ModelTier, ModelUsage, ToolHandler, ToolSchema } from "@/harness/types";
 import type { HandlerOutcome } from "@/harness/toolOutcome";
 import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "./artifacts";
+import { numericRewriteHints } from "./factText";
 import { registerToolFacts, withFactIds } from "./facts";
 import type { FactLedger } from "./ledger";
 
@@ -305,7 +306,8 @@ export async function runSubagent<Artifact>(
       facts: ctx.ledger.all().filter((fact) => ids.includes(fact.factId)),
     });
     if (!numeric.passed) {
-      lastReject = numeric.reasons.join(" ");
+      const hints = numericRewriteHints(numeric.reasons, ctx.ledger.all());
+      lastReject = hints.length > 0 ? `${numeric.reasons.join(" ")}\n${hints}` : numeric.reasons.join(" ");
       return {
         kind: "typed_error",
         message: lastReject,

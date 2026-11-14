@@ -613,10 +613,10 @@ export async function* runWithPi(
         bridge.push(observeFromOutcome(step, outcome));
         return { block: true, reason: outcome.message };
       }
-      if (dispatchStopped !== null && call.name !== SUBMIT_ANSWER_TOOL) {
+      if (dispatchStopped !== null && call.name !== terminateTool) {
         suppressedObserves.add(toolCall.id);
-        transcript.push(toolMessage(call, `${dispatchStopped} Answer with submit_answer.`));
-        return { block: true, reason: `${dispatchStopped} Answer with submit_answer.` };
+        transcript.push(toolMessage(call, `${dispatchStopped} Answer with ${terminateTool}.`));
+        return { block: true, reason: `${dispatchStopped} Answer with ${terminateTool}.` };
       }
       const signature = callSignature(call);
       const previous = failedCalls.get(signature);
