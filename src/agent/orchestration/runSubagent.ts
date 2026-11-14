@@ -16,7 +16,10 @@ import type { FactLedger } from "./ledger";
 
 export interface SubagentBudget {
   readonly maxSteps: number;
-  readonly maxTokens: number;
+  /** Largest prompt, in provider tokens, accepted for one model call. */
+  readonly maxPromptTokens: number;
+  /** Completion tokens summed across this subagent's model calls. */
+  readonly maxCompletionTokens: number;
 }
 
 export interface SubagentSpec<Artifact> {
@@ -81,19 +84,47 @@ function estimateTokens(messages: readonly { content?: string }[]): number {
   return Math.max(1, Math.ceil(chars / 4));
 }
 
-function budgetAdapter(inner: ModelAdapter, maxTokens: number, used: { n: number; hit: boolean }): ModelAdapter {
+interface BudgetState {
+  completion: number;
+  promptTokens: number;
+  steps: number;
+  promptHit: boolean;
+  completionHit: boolean;
+}
+
+function budgetAdapter(inner: ModelAdapter, budget: SubagentBudget, used: BudgetState): ModelAdapter {
   return {
     generate: async (request) => {
-      if (used.n >= maxTokens) {
-        used.hit = true;
+      const estimated = estimateTokens(request.messages);
+      if (estimated > budget.maxPromptTokens || used.completion >= budget.maxCompletionTokens) {
+        used.promptTokens = estimated;
+        if (estimated > budget.maxPromptTokens) used.promptHit = true;
+        if (used.completion >= budget.maxCompletionTokens) used.completionHit = true;
         return { content: "", stop: true, finishReason: "length" };
       }
       const response = await inner.generate(request);
-      used.n += response.usage?.totalTokens ?? estimateTokens(request.messages);
-      if (used.n > maxTokens) used.hit = true;
+      const prompt = response.usage?.promptTokens ?? estimated;
+      const completion = response.usage?.completionTokens ?? 0;
+      used.steps += 1;
+      used.promptTokens = prompt;
+      used.completion += completion;
+      if (prompt > budget.maxPromptTokens) used.promptHit = true;
+      if (used.completion > budget.maxCompletionTokens) used.completionHit = true;
       return response;
     },
   };
+}
+
+function budgetFailureReason(name: string, budget: SubagentBudget, used: BudgetState, lastReject: string): string {
+  const steps = `steps ${used.steps}`;
+  const reject = lastReject ? `: ${lastReject}` : "";
+  if (used.promptHit || used.completionHit) {
+    const bits: string[] = [];
+    if (used.promptHit) bits.push(`prompt ${used.promptTokens} exceeds ${budget.maxPromptTokens}`);
+    if (used.completionHit) bits.push(`completion ${used.completion} exceeds ${budget.maxCompletionTokens}`);
+    return `${name} failed: token budget exceeded (${bits.join("; ")}; ${steps})${reject}`;
+  }
+  return `${name} failed: no valid artifact within ${budget.maxSteps} steps (${steps})${reject}`;
 }
 
 function recordingTool(
@@ -187,7 +218,13 @@ export async function runSubagent<Artifact>(
     return { status: "failed", reason: `brief rejected: ${parsedBrief.error.message}`, childModelCalls: [] };
   }
 
-  const used = { n: 0, hit: false };
+  const used: BudgetState = {
+    completion: 0,
+    promptTokens: 0,
+    steps: 0,
+    promptHit: false,
+    completionHit: false,
+  };
   const tracer = new Tracer();
   let accepted: Artifact | undefined;
   let lastReject = "";
@@ -244,7 +281,7 @@ export async function runSubagent<Artifact>(
   try {
     const gen = runWithPi({
       userInput: JSON.stringify(parsedBrief.data),
-      adapter: budgetAdapter(ctx.adapter, spec.budget.maxTokens, used),
+      adapter: budgetAdapter(ctx.adapter, spec.budget, used),
       tracer,
       systemPrompt,
       tier: spec.tier,
@@ -280,9 +317,7 @@ export async function runSubagent<Artifact>(
 
   const childModelCalls = readChildCalls(tracer, spec.name, spanId, ctx.parentSpanId);
   if (accepted === undefined) {
-    const reason = used.hit
-      ? `${spec.name} failed: token budget exceeded`
-      : `${spec.name} failed: no valid artifact within ${spec.budget.maxSteps} steps${lastReject ? `: ${lastReject}` : ""}`;
+    const reason = budgetFailureReason(spec.name, spec.budget, used, lastReject);
     return { status: "failed", reason, childModelCalls };
   }
 

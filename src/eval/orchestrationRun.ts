@@ -93,7 +93,7 @@ function mealLogger(blob: string, joined: string): ModelResponse {
     return {
       content: "",
       stop: true,
-      usage: { promptTokens: 9000, completionTokens: 1, totalTokens: 9001 },
+      usage: { promptTokens: 30_000, completionTokens: 1, totalTokens: 30_001 },
     };
   }
   if (blob.includes("ORCH_FAIL")) {

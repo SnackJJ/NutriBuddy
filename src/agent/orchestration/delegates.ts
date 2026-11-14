@@ -15,7 +15,17 @@ import { formatFactLine } from "./factText";
 import type { FactLedger } from "./ledger";
 import { runSubagent, type ChildModelCall, type SubagentContext, type SubagentSpec } from "./runSubagent";
 
-const BUDGET = { maxSteps: 6, maxTokens: 8000 };
+/**
+ * Prompt cap is 24_000 tokens. A 2026-11-15 deepseek smoke reached an evidence
+ * prompt of 11,567 tokens after one search result (~6.6k); 24_000 fits that
+ * prompt and one more tool result.
+ *
+ * Completion cap is 8_000 tokens, summed across the subagent's calls. That
+ * smoke spent 1,144 (meal_logger), 2,454 (evidence_researcher; one completion
+ * was 2,239) and 1,531 (planner). Each step resends the prompt, so a cap on
+ * totalTokens counted the same prompt again on every call.
+ */
+export const SUBAGENT_BUDGET = { maxSteps: 6, maxPromptTokens: 24_000, maxCompletionTokens: 8_000 };
 
 const mealArtifact = z.object({
   summary: z.string(),
@@ -247,7 +257,7 @@ function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>
     briefSchema: brief,
     artifactSchema: mealArtifact,
     tier: "flash",
-    budget: BUDGET,
+    budget: SUBAGENT_BUDGET,
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
@@ -272,7 +282,7 @@ function evidenceSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof evidenceA
     briefSchema: brief,
     artifactSchema: evidenceArtifact,
     tier: "flash",
-    budget: BUDGET,
+    budget: SUBAGENT_BUDGET,
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
@@ -308,7 +318,7 @@ function planSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof planArtifact>
     briefSchema: brief,
     artifactSchema: planArtifact,
     tier: "flash",
-    budget: BUDGET,
+    budget: SUBAGENT_BUDGET,
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
