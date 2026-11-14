@@ -4,7 +4,7 @@
 // producing an artifact that validates, is fail-closed.
 
 import { randomUUID } from "node:crypto";
-import type { ZodType } from "zod";
+import { z, type ZodType } from "zod";
 import { runWithPi } from "@/agent/runtime/piLoop";
 import { checkNumericProvenance } from "@/harness/numericProvenanceGate";
 import { Tracer } from "@/harness/tracer";
@@ -90,6 +90,12 @@ export interface SubagentContext {
 
 const RETURN_ARTIFACT = "return_artifact";
 
+function artifactParameters(schema: ZodType<unknown>): Record<string, unknown> {
+  const json = z.toJSONSchema(schema) as Record<string, unknown>;
+  delete json.$schema;
+  return json;
+}
+
 function estimateTokens(messages: readonly { content?: string }[]): number {
   const chars = messages.reduce((sum, message) => sum + (message.content?.length ?? 0), 0);
   return Math.max(1, Math.ceil(chars / 4));
@@ -159,6 +165,13 @@ function formatIssues(issues: readonly { readonly path: readonly PropertyKey[]; 
       return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
     })
     .join("; ");
+}
+
+function rejectionOf(event: AgentEvent): string | null {
+  if (event.type !== "observe" || !event.toolOutcome || event.toolOutcome.name !== RETURN_ARTIFACT) return null;
+  const outcome = event.toolOutcome;
+  if (outcome.kind === "ok") return null;
+  return outcome.kind === "infra_error" ? outcome.cause : outcome.message;
 }
 
 function toChildStep(event: AgentEvent, agent: string, spanId: string, parentSpanId: string): ChildStep | null {
@@ -344,7 +357,7 @@ export async function runSubagent<Artifact>(
           function: {
             name: RETURN_ARTIFACT,
             description: "Return the validated artifact and stop.",
-            parameters: { type: "object", additionalProperties: true },
+            parameters: artifactParameters(spec.artifactSchema),
           },
         },
       ],
@@ -356,6 +369,8 @@ export async function runSubagent<Artifact>(
     });
     let next = await gen.next();
     while (!next.done) {
+      const rejected = rejectionOf(next.value);
+      if (rejected) lastReject = rejected;
       const step = toChildStep(next.value, spec.name, spanId, ctx.parentSpanId);
       if (step) childSteps.push(step);
       next = await gen.next();

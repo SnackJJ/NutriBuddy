@@ -65,6 +65,41 @@ describe("subagent finish", () => {
     expect(result.status).toBe("ok");
   });
 
+  it("sends the artifact fields on return_artifact", async () => {
+    let required: unknown;
+    const adapter: ModelAdapter = {
+      async generate(request): Promise<ModelResponse> {
+        const tool = request.tools?.find((item) => item.function.name === "return_artifact");
+        const parameters = tool?.function.parameters;
+        required =
+          parameters && typeof parameters === "object" && parameters !== null && "required" in parameters
+            ? parameters.required
+            : undefined;
+        return {
+          content: "",
+          stop: false,
+          usage: usage(40, 10),
+          toolCalls: [{ id: "a", name: "return_artifact", args: { summary: "noted" } }],
+        };
+      },
+    };
+    const shaped: SubagentSpec<z.infer<typeof artifact>> = {
+      ...spec({ n: 1 }),
+      artifactSchema: z.object({
+        summary: z.string(),
+        uncertainties: z.array(z.string()),
+        proposals: z.array(z.string()),
+      }),
+    };
+    await runSubagent(shaped, { task: "记下" }, {
+      adapter,
+      ledger: createFactLedger(),
+      artifacts: createArtifactStore(),
+      parentSpanId: "parent",
+    });
+    expect(required).toEqual(["summary", "uncertainties", "proposals"]);
+  });
+
   it("names the ledger fact when a typed number is rejected", async () => {
     const ledger = createFactLedger();
     ledger.register({
