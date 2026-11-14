@@ -96,6 +96,30 @@ describe("subagent token budget", () => {
     }
   });
 
+  it("names the last rejection and the steps used when the budget stops the next call", async () => {
+    let calls = 0;
+    const adapter: ModelAdapter = {
+      async generate(): Promise<ModelResponse> {
+        calls += 1;
+        if (calls === 1) {
+          return {
+            content: "",
+            stop: false,
+            usage: usage(100, 20),
+            toolCalls: [{ id: "bad", name: "return_artifact", args: {} }],
+          };
+        }
+        return { content: "", stop: true, usage: usage(SUBAGENT_BUDGET.maxPromptTokens + 1, 1) };
+      },
+    };
+    const result = await runSubagent(spec(), { task: "记下" }, ctx(adapter));
+    expect(result.status).toBe("failed");
+    if (result.status !== "failed") return;
+    expect(result.reason).toMatch(/token budget exceeded/);
+    expect(result.reason).toMatch(/steps 2/);
+    expect(result.reason).toMatch(/summary/);
+  });
+
   it("stops when completion tokens add up past the completion cap", async () => {
     const adapter: ModelAdapter = {
       async generate(): Promise<ModelResponse> {

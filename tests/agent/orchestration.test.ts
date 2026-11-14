@@ -62,7 +62,10 @@ describe("multi-agent orchestration", () => {
     const { result, events, portions, prompts } = await run(COMPOUND_QUERY);
     const terminals = events.filter((event) => event.type === "turn_end");
     const delegates = events.flatMap((event) =>
-      event.type === "step" && event.agentEvent.type === "act" && event.agentEvent.toolCall
+      event.type === "step" &&
+      event.agent === "orchestrator" &&
+      event.agentEvent.type === "act" &&
+      event.agentEvent.toolCall
         ? [event.agentEvent.toolCall.name]
         : [],
     );
@@ -114,6 +117,25 @@ describe("multi-agent orchestration", () => {
     expect(result.reply).toContain("180 g");
     expect(result.reply).toContain("1372 kcal");
     expect(result.stopReason).toBe("write_proposal");
+    const mealActs = events.filter(
+      (event) => event.type === "step" && event.agent === "meal_logger" && event.agentEvent.type === "act",
+    );
+    expect(mealActs.map((event) => (event.type === "step" ? event.agentEvent.toolCall?.name : ""))).toContain(
+      "lookup_portion",
+    );
+    expect(
+      mealActs.every(
+        (event) => event.type === "step" && typeof event.spanId === "string" && event.parentSpanId === "span-parent",
+      ),
+    ).toBe(true);
+    const mealObserves = events.filter(
+      (event) =>
+        event.type === "step" &&
+        event.agent === "meal_logger" &&
+        event.agentEvent.type === "observe" &&
+        event.agentEvent.toolResult?.name === "lookup_portion",
+    );
+    expect(mealObserves.length).toBeGreaterThan(0);
 
     const parent = events.find((event) => event.type === "model_call" && event.agent === "orchestrator");
     const children = events.filter((event) => event.type === "model_call" && event.agent !== "orchestrator");

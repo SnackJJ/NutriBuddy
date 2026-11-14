@@ -57,6 +57,7 @@ import {
   type ProposalConfirmOutcome,
 } from "./proposalConfirm";
 import {
+  deriveToolResult,
   toolGateFromOutcome,
   type ToolOutcome,
 } from "./toolOutcome";
@@ -1471,15 +1472,27 @@ async function* runUtteranceTurn(
     if (routed.plan.mode === "delegate") {
       const executeAt = clock().getTime();
       for await (const agentEvent of executePlan(routed.plan.delegates, ports.delegateDeps)) {
-        yield createTurnStepEvent(agentEvent, nextMetadata);
-        if (agentEvent.type !== "observe" || !agentEvent.toolOutcome) continue;
-        yield createGateVerdictEvent(createToolGateVerdict(agentEvent.toolOutcome), nextMetadata);
-        if (agentEvent.toolOutcome.kind !== "ok" || !agentEvent.toolOutcome.name.startsWith("delegate_")) continue;
-        for (const call of readChildModelCalls(agentEvent.toolOutcome.data)) {
+        const detached = detachChildSteps(agentEvent);
+        for (const child of detached.children) {
+          yield {
+            ...nextMetadata(),
+            type: "step",
+            agent: child.agent,
+            spanId: child.spanId,
+            parentSpanId: child.parentSpanId,
+            agentEvent: child.agentEvent,
+          };
+        }
+        const stepEvent = detached.event;
+        yield createTurnStepEvent(stepEvent, nextMetadata);
+        if (stepEvent.type !== "observe" || !stepEvent.toolOutcome) continue;
+        yield createGateVerdictEvent(createToolGateVerdict(stepEvent.toolOutcome), nextMetadata);
+        if (stepEvent.toolOutcome.kind !== "ok" || !stepEvent.toolOutcome.name.startsWith("delegate_")) continue;
+        for (const call of readChildModelCalls(stepEvent.toolOutcome.data)) {
           yield {
             ...nextMetadata(),
             type: "model_call",
-            step: agentEvent.step,
+            step: stepEvent.step,
             model: call.model,
             thinking: call.thinking,
             latencyMs: call.latencyMs,
@@ -1490,7 +1503,7 @@ async function* runUtteranceTurn(
             parentSpanId: call.parentSpanId,
           };
         }
-        const reason = readDelegateFailure(agentEvent.toolOutcome.data);
+        const reason = readDelegateFailure(stepEvent.toolOutcome.data);
         if (reason) executedFailures.push(reason);
       }
       phases.executeMs = since(executeAt);
@@ -1832,6 +1845,51 @@ function quoteFailedDelegates(result: TurnResult, reasons: readonly string[]): T
 function attachArtifacts(result: TurnResult, artifacts: readonly StoredArtifact[]): TurnResult {
   if (artifacts.length === 0) return result;
   return { ...result, artifacts };
+}
+
+function asChildStep(
+  value: unknown,
+): { agent: string; spanId: string; parentSpanId: string; agentEvent: AgentEvent } | undefined {
+  if (!isRecord(value)) return undefined;
+  if (typeof value.agent !== "string" || typeof value.spanId !== "string" || typeof value.parentSpanId !== "string") {
+    return undefined;
+  }
+  if (!isRecord(value.agentEvent) || (value.agentEvent.type !== "act" && value.agentEvent.type !== "observe")) {
+    return undefined;
+  }
+  if (typeof value.agentEvent.step !== "number") return undefined;
+  return {
+    agent: value.agent,
+    spanId: value.spanId,
+    parentSpanId: value.parentSpanId,
+    agentEvent: value.agentEvent as unknown as AgentEvent,
+  };
+}
+
+function detachChildSteps(event: AgentEvent): {
+  event: AgentEvent;
+  children: readonly { agent: string; spanId: string; parentSpanId: string; agentEvent: AgentEvent }[];
+} {
+  if (
+    event.type !== "observe" ||
+    !event.toolOutcome ||
+    event.toolOutcome.kind !== "ok" ||
+    !isRecord(event.toolOutcome.data) ||
+    !Array.isArray(event.toolOutcome.data.childSteps)
+  ) {
+    return { event, children: [] };
+  }
+  const children = event.toolOutcome.data.childSteps.flatMap((item) => {
+    const parsed = asChildStep(item);
+    return parsed ? [parsed] : [];
+  });
+  const data = { ...event.toolOutcome.data };
+  delete data.childSteps;
+  const toolOutcome: ToolOutcome = { ...event.toolOutcome, data };
+  return {
+    event: { ...event, toolOutcome, toolResult: deriveToolResult(toolOutcome) },
+    children,
+  };
 }
 
 function readDelegateFailure(data: unknown): string | undefined {

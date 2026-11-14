@@ -332,8 +332,9 @@ function pack(
   ledger: DelegateDeps["ctx"]["ledger"],
 ): HandlerOutcome {
   const childModelCalls = JSON.parse(JSON.stringify(result.childModelCalls)) as JsonValue;
+  const childSteps = JSON.parse(JSON.stringify(result.childSteps)) as JsonValue;
   if (result.status === "failed") {
-    return ok({ status: "failed", reason: result.reason, childModelCalls });
+    return ok({ status: "failed", reason: result.reason, childModelCalls, childSteps });
   }
   const facts = result.factIds.flatMap((id) => {
     const fact = ledger.get(id);
@@ -346,6 +347,7 @@ function pack(
     factIds: [...result.factIds],
     ...(facts.length > 0 ? { facts } : {}),
     childModelCalls,
+    childSteps,
   });
 }
 
@@ -372,6 +374,7 @@ export async function runAgent(
       status: "failed",
       reason: error instanceof Error ? error.message : String(error),
       childModelCalls: [],
+      childSteps: [],
     });
   }
 }

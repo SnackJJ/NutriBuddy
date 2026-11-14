@@ -8,7 +8,7 @@ import type { ZodType } from "zod";
 import { runWithPi } from "@/agent/runtime/piLoop";
 import { checkNumericProvenance } from "@/harness/numericProvenanceGate";
 import { Tracer } from "@/harness/tracer";
-import type { ModelAdapter, ModelTier, ModelUsage, ToolHandler, ToolSchema } from "@/harness/types";
+import type { AgentEvent, ModelAdapter, ModelTier, ModelUsage, ToolHandler, ToolSchema } from "@/harness/types";
 import type { HandlerOutcome } from "@/harness/toolOutcome";
 import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "./artifacts";
 import { registerToolFacts, withFactIds } from "./facts";
@@ -44,6 +44,14 @@ export interface SubagentSpec<Artifact> {
   ) => Promise<string | null> | string | null;
 }
 
+/** One tool call or tool result from the subagent, stamped with its span. */
+export interface ChildStep {
+  readonly agent: string;
+  readonly spanId: string;
+  readonly parentSpanId: string;
+  readonly agentEvent: AgentEvent;
+}
+
 export interface ChildModelCall {
   readonly agent: string;
   readonly spanId: string;
@@ -62,11 +70,13 @@ export type SubagentResult =
       readonly summary: string;
       readonly factIds: readonly string[];
       readonly childModelCalls: readonly ChildModelCall[];
+      readonly childSteps: readonly ChildStep[];
     }
   | {
       readonly status: "failed";
       readonly reason: string;
       readonly childModelCalls: readonly ChildModelCall[];
+      readonly childSteps: readonly ChildStep[];
     };
 
 export interface SubagentContext {
@@ -139,6 +149,36 @@ function recordingTool(
     const facts = registerToolFacts(ledger, name, args, outcome, { agent, spanId });
     return withFactIds(outcome, facts);
   };
+}
+
+function formatIssues(issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[]): string {
+  return issues
+    .map((issue) => {
+      const path = issue.path.map(String).join(".");
+      return path.length > 0 ? `${path}: ${issue.message}` : issue.message;
+    })
+    .join("; ");
+}
+
+function toChildStep(event: AgentEvent, agent: string, spanId: string, parentSpanId: string): ChildStep | null {
+  if (event.type === "act" && event.toolCall) {
+    return { agent, spanId, parentSpanId, agentEvent: { type: "act", step: event.step, toolCall: event.toolCall } };
+  }
+  if (event.type === "observe" && (event.toolResult || event.toolOutcome)) {
+    return {
+      agent,
+      spanId,
+      parentSpanId,
+      agentEvent: {
+        type: "observe",
+        step: event.step,
+        ...(event.toolCall ? { toolCall: event.toolCall } : {}),
+        ...(event.toolOutcome ? { toolOutcome: event.toolOutcome } : {}),
+        ...(event.toolResult ? { toolResult: event.toolResult } : {}),
+      },
+    };
+  }
+  return null;
 }
 
 function readChildCalls(tracer: Tracer, agent: string, spanId: string, parentSpanId: string): ChildModelCall[] {
@@ -215,7 +255,12 @@ export async function runSubagent<Artifact>(
   const spanId = randomUUID();
   const parsedBrief = spec.briefSchema.safeParse(brief);
   if (!parsedBrief.success) {
-    return { status: "failed", reason: `brief rejected: ${parsedBrief.error.message}`, childModelCalls: [] };
+    return {
+      status: "failed",
+      reason: `brief rejected: ${parsedBrief.error.message}`,
+      childModelCalls: [],
+      childSteps: [],
+    };
   }
 
   const used: BudgetState = {
@@ -226,6 +271,7 @@ export async function runSubagent<Artifact>(
     completionHit: false,
   };
   const tracer = new Tracer();
+  const childSteps: ChildStep[] = [];
   let accepted: Artifact | undefined;
   let lastReject = "";
   const tools = new Map<string, ToolHandler>();
@@ -235,9 +281,10 @@ export async function runSubagent<Artifact>(
   const returnArtifact: ToolHandler = async (args) => {
     const parsed = spec.artifactSchema.safeParse(args);
     if (!parsed.success) {
+      lastReject = formatIssues(parsed.error.issues);
       const outcome: HandlerOutcome = {
         kind: "typed_error",
-        message: parsed.error.issues.map((issue) => issue.message).join("; "),
+        message: lastReject,
         data: null,
       };
       return outcome;
@@ -306,19 +353,24 @@ export async function runSubagent<Artifact>(
       userId: ctx.userId,
     });
     let next = await gen.next();
-    while (!next.done) next = await gen.next();
+    while (!next.done) {
+      const step = toChildStep(next.value, spec.name, spanId, ctx.parentSpanId);
+      if (step) childSteps.push(step);
+      next = await gen.next();
+    }
   } catch (error) {
     return {
       status: "failed",
       reason: error instanceof Error ? error.message : String(error),
       childModelCalls: readChildCalls(tracer, spec.name, spanId, ctx.parentSpanId),
+      childSteps,
     };
   }
 
   const childModelCalls = readChildCalls(tracer, spec.name, spanId, ctx.parentSpanId);
   if (accepted === undefined) {
     const reason = budgetFailureReason(spec.name, spec.budget, used, lastReject);
-    return { status: "failed", reason, childModelCalls };
+    return { status: "failed", reason, childModelCalls, childSteps };
   }
 
   const ids: string[] = [];
@@ -340,7 +392,7 @@ export async function runSubagent<Artifact>(
     ) as StoredArtifact["payload"],
   };
   ctx.artifacts.put(stored);
-  return { status: "ok", artifactId, summary, factIds: ids, childModelCalls };
+  return { status: "ok", artifactId, summary, factIds: ids, childModelCalls, childSteps };
 }
 
 function kindOf(name: string): string {
