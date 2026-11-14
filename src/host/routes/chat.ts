@@ -36,6 +36,7 @@ import type { HostPorts } from "../ports";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
 import type { DelegateDeps } from "@/agent/orchestration/delegates";
 import { createFactLedger } from "@/agent/orchestration/ledger";
+import { catalogPortionGrams } from "@/agent/orchestration/portionLookup";
 import { readOrchestratorConfig } from "@/agent/runtime/orchestratorConfig";
 import { todayDateString } from "@/lib/todayTotals";
 
@@ -399,6 +400,7 @@ export async function chat(
         userId: session.userId,
       },
       portionLookup: scoped.portionLookup,
+      catalogPortion: (foodRef, alias) => catalogPortionGrams(ports.catalog.allFoods, foodRef, alias),
       logMeal: tools.get("log_meal"),
       queryCatalog: tools.get("query_catalog"),
       searchEvidence: scoped.searchEvidence ? (query) => scoped.searchEvidence!(query) : undefined,

@@ -9,7 +9,7 @@ import type { TurnEvidenceSet } from "@/harness/turn";
 import { computeRemaining } from "@/lib/todayTotals";
 import type { HandlerOutcome, JsonValue } from "@/harness/toolOutcome";
 import type { ToolHandler, ToolSchema } from "@/harness/types";
-import type { PortionLookup } from "./portionLookup";
+import { normalizeAlias, type PortionLookup } from "./portionLookup";
 import { groundClaimNumbers } from "./citationFacts";
 import { formatFactLine, numericRewriteHints } from "./factText";
 import type { FactLedger } from "./ledger";
@@ -102,6 +102,8 @@ function schema(
 export interface DelegateDeps {
   readonly ctx: SubagentContext;
   readonly portionLookup?: PortionLookup;
+  /** Grams for one catalog portion when the user dictionary misses. */
+  readonly catalogPortion?: (foodRef: string, alias: string) => number | null;
   readonly logMeal?: ToolHandler;
   readonly queryCatalog?: ToolHandler;
   readonly searchEvidence?: (query: string) => Promise<readonly { readonly sectionId: string; readonly sourceId: string; readonly docVersion: string; readonly text: string }[]>;
@@ -116,23 +118,36 @@ function ok(data: JsonValue): HandlerOutcome {
 }
 
 function toolError(message: string): HandlerOutcome {
-  return { kind: "typed_error", message, data: null };
+  return { kind: "typed_error", message, data: { error: message } };
 }
 
 function mealTools(deps: DelegateDeps): { tools: Map<string, ToolHandler>; schemas: ToolSchema[] } {
   const tools = new Map<string, ToolHandler>();
   const schemas: ToolSchema[] = [];
   tools.set("lookup_portion", async (args) => {
-    if (!deps.portionLookup) return toolError("portion dictionary unavailable");
-    const hit = await deps.portionLookup.lookup(String(args.alias ?? ""), args.foodRef ? String(args.foodRef) : undefined);
-    if (!hit) return toolError(`no portion alias for ${String(args.alias ?? "")}`);
-    return ok({ alias: hit.alias, foodRef: hit.foodRef, grams: hit.grams });
+    if (!deps.portionLookup && !deps.catalogPortion) return toolError("portion dictionary unavailable");
+    const alias = String(args.alias ?? "");
+    const foodRef = args.foodRef ? String(args.foodRef) : undefined;
+    const count = args.count === undefined ? 1 : Number(args.count);
+    if (!Number.isInteger(count) || count < 1 || count > 20) return toolError("count must be a whole number from 1 to 20");
+    const userHit = deps.portionLookup ? await deps.portionLookup.lookup(alias, foodRef) : null;
+    const catalogGrams = !userHit && foodRef && deps.catalogPortion ? deps.catalogPortion(foodRef, alias) : null;
+    if (!userHit && catalogGrams === null) return toolError(`no portion alias for ${alias}`);
+    const grams = (userHit?.grams ?? catalogGrams ?? 0) * count;
+    return ok({
+      alias: userHit?.alias ?? normalizeAlias(alias),
+      foodRef: userHit?.foodRef ?? foodRef,
+      grams,
+      count,
+      source: userHit ? "user" : "catalog",
+    });
   });
   schemas.push(
-    schema("lookup_portion", "Read the user's portion dictionary. Returns grams.", {
+    schema("lookup_portion", "Grams for a portion. User dictionary first, then a catalog name such as bowl, cup, piece, or large.", {
       properties: {
-        alias: { type: "string", description: "Household measure, for example 一碗." },
-        foodRef: { type: "string", description: "Catalog food id the alias belongs to." },
+        alias: { type: "string", description: "User word, or a catalog portion name: bowl, cup, piece, large, medium." },
+        foodRef: { type: "string", description: "Catalog food id or English food name. Required for a catalog portion." },
+        count: { type: "number", description: "How many of that portion. Defaults to 1." },
       },
       required: ["alias"],
     }),
@@ -270,7 +285,7 @@ function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the meal_logger. Look up each household portion, call log_meal with those grams, and copy every result into proposals (proposal_id, food_name, portion_g, and the portion fact id). proposals must not be empty. In the summary, write a quantity as {{fact:id}}. Do not type the digits.",
+      "You are the meal_logger. For each food, call lookup_portion. Try the user's word first. If it misses, call again with the English food name, a catalog portion name (bowl, cup, piece, large, medium), and count. Call log_meal with the returned grams. Copy every log_meal result into proposals (proposal_id, food_name, portion_g, and the portion fact id). proposals must not be empty. In the summary, write a quantity as {{fact:id}}. Do not type the digits.",
     validate: (artifact, ledger) => {
       const prose = artifact.proposals.map((proposal) => `${proposal.portionG} g`).join(" ");
       const ids = artifact.proposals.flatMap((proposal) => proposal.factIds);

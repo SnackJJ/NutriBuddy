@@ -296,18 +296,13 @@ export async function runSubagent<Artifact>(
     const parsed = spec.artifactSchema.safeParse(args);
     if (!parsed.success) {
       lastReject = formatIssues(parsed.error.issues);
-      const outcome: HandlerOutcome = {
-        kind: "typed_error",
-        message: lastReject,
-        data: null,
-      };
-      return outcome;
+      return { kind: "typed_error", message: lastReject, data: { error: lastReject } } satisfies HandlerOutcome;
     }
     if (spec.ground) {
       const grounded = await spec.ground(parsed.data, ctx.ledger, { agent: spec.name, spanId });
       if (grounded) {
         lastReject = grounded;
-        return { kind: "typed_error", message: grounded, data: null } satisfies HandlerOutcome;
+        return { kind: "typed_error", message: grounded, data: { error: grounded } } satisfies HandlerOutcome;
       }
     }
     const prose = proseOf(parsed.data);
@@ -321,16 +316,12 @@ export async function runSubagent<Artifact>(
     if (!numeric.passed) {
       const hints = numericRewriteHints(numeric.reasons, ctx.ledger.all());
       lastReject = hints.length > 0 ? `${numeric.reasons.join(" ")}\n${hints}` : numeric.reasons.join(" ");
-      return {
-        kind: "typed_error",
-        message: lastReject,
-        data: null,
-      } satisfies HandlerOutcome;
+      return { kind: "typed_error", message: lastReject, data: { error: lastReject } } satisfies HandlerOutcome;
     }
     const extra = spec.validate ? await spec.validate(parsed.data, ctx.ledger) : null;
     if (extra) {
       lastReject = extra;
-      return { kind: "typed_error", message: extra, data: null } satisfies HandlerOutcome;
+      return { kind: "typed_error", message: extra, data: { error: extra } } satisfies HandlerOutcome;
     }
     accepted = parsed.data;
     return { kind: "ok", data: { accepted: true } } satisfies HandlerOutcome;

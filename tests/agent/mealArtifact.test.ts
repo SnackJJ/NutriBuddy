@@ -32,4 +32,37 @@ describe("meal artifact", () => {
     expect(data.status).toBe("failed");
     expect(data.reason ?? "").toMatch(/proposals/);
   });
+
+  it("uses a catalog portion when the user dictionary misses", async () => {
+    let seen = "";
+    const adapter: ModelAdapter = {
+      async generate(request): Promise<ModelResponse> {
+        seen = request.messages
+          .filter((message) => message.role === "tool")
+          .map((message) => message.content)
+          .join("\n");
+        if (!seen.includes("grams")) {
+          return {
+            content: "",
+            stop: false,
+            usage: { promptTokens: 20, completionTokens: 5, totalTokens: 25 },
+            toolCalls: [
+              {
+                id: "look",
+                name: "lookup_portion",
+                args: { alias: "large", foodRef: "egg", count: 2 },
+              },
+            ],
+          };
+        }
+        return { content: "", stop: true, usage: { promptTokens: 20, completionTokens: 5, totalTokens: 25 } };
+      },
+    };
+    await runAgent("meal_logger", "记下两个鸡蛋", {
+      ctx: { adapter, ledger: createFactLedger(), artifacts: createArtifactStore(), parentSpanId: "parent" },
+      portionLookup: { async lookup() { return null; } },
+      catalogPortion: (foodRef, alias) => (foodRef === "egg" && alias === "large" ? 50 : null),
+    });
+    expect(seen).toContain('"grams":100');
+  });
 });
