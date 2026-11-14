@@ -19,6 +19,7 @@ import { importCorpusIfNeeded } from "../src/local/corpusImport";
 import { LOCAL_SUBJECT_ID, openLocalDatabase } from "../src/local/db";
 import { createLocalPorts } from "../src/local/ports";
 import { createLocalTraceStore } from "../src/local/stores";
+import { delegateStatuses, orchestrationSmokeProblems } from "../src/eval/orchestrationSmoke";
 import { loadEnvLocal } from "./lib/env";
 
 const ASSETS_DIR = new URL("../desktop/embed-assets/", import.meta.url).pathname;
@@ -114,6 +115,9 @@ function summarize(events: readonly AnyTurnEvent[], frames: readonly Record<stri
   }).length;
   console.log(`delegates: ${delegates.join(", ") || "(none)"}`);
   console.log(`cached delegates: ${cached}`);
+  for (const delegate of delegateStatuses(events)) {
+    console.log(`delegate ${delegate.name} status=${delegate.status} reason=${delegate.reason || "(none)"}`);
+  }
   const tasks = events.flatMap((event) => {
     if (event.type !== "step" || event.agentEvent.type !== "act") return [];
     const call = event.agentEvent.toolCall;
@@ -173,6 +177,9 @@ async function main(): Promise<number> {
       console.log(`attempt ${attempt}`);
       const result = await once();
       summarize(result.events, result.frames);
+      const problems = orchestrationSmokeProblems(result.events);
+      for (const problem of problems) console.error(`smoke: ${problem}`);
+      if (problems.length > 0) return 1;
       return 0;
     } catch (error) {
       last = error;
