@@ -20,7 +20,12 @@ import { importCorpusIfNeeded } from "../src/local/corpusImport";
 import { LOCAL_SUBJECT_ID, openLocalDatabase } from "../src/local/db";
 import { createLocalPorts } from "../src/local/ports";
 import { createLocalTraceStore } from "../src/local/stores";
-import { delegateStatuses, orchestrationSmokeProblems } from "../src/eval/orchestrationSmoke";
+import {
+  composeGateNotes,
+  delegateStatuses,
+  evidenceResearcherNotes,
+  orchestrationSmokeProblems,
+} from "../src/eval/orchestrationSmoke";
 import { loadEnvLocal } from "./lib/env";
 
 const ASSETS_DIR = new URL("../desktop/embed-assets/", import.meta.url).pathname;
@@ -146,6 +151,8 @@ function summarize(events: readonly AnyTurnEvent[], frames: readonly Record<stri
     if (event.type !== "gate_verdict") continue;
     console.log(`numeric gate ${event.verdict}: ${event.evidence}`);
   }
+  for (const note of composeGateNotes(events)) console.log(note);
+  for (const note of evidenceResearcherNotes(events)) console.log(note);
   const terminalFrame = frames.at(-1);
   const reply = typeof terminalFrame?.reply === "string" ? terminalFrame.reply : "";
   console.log(`reply chars: ${reply.length}`);

@@ -180,3 +180,14 @@ Exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. All three delegate
 | meal_logger | 5 | 9913 | 1186 | 0 | 0.001661 | 10182 |
 | evidence_researcher | 3 | 20786 | 1695 | 0 | 0.004726 | 12815 |
 | planner | 2 | 1447 | 460 | 0 | 0.000469 | 5348 |
+
+## M12
+
+Five deepseek smokes before any compose change. The smoke prints each non-pass output gate with its compose attempt, and each evidence_researcher call with the tool and why the next call happened. Delegates were `ok` on every run. Three runs ended `gate_blocked` (no proposal attached). Rewrites were 2, 1, 2, 2, 1. evidence_researcher calls were 4, 3, 4, 3, 4.
+
+| cause | runs | example |
+| --- | ---: | --- |
+| `output_entity_check` | 5/5 | `Unknown foodId "egg"` (also `oatmeal`, `salmon`, `food_egg`). The id is a food name or a made-up token, not a catalog id. This is what spends the rewrite budget. Three runs still failed it on attempt 2. |
+| `citation_provenance` | 4/5 | `section ods-vitamin-d#vitamin-d-introduction was not in this turn's evidence set` and `unknown section ods-vitamin-d#vitamin-d-and-health-cardiovascular-disease`. Stripped, not a rewrite by itself. |
+| evidence searches again | 5/5 | `evidence call 1 tool=search_evidence next=search_evidence`. The first search succeeded. |
+| evidence number rejected | 2/5 | `claim number 1 nmol is not in a cited section; cited sections state 0.4 ng, 1 ng, 2.5 nmol, ...`. A second `return_artifact` then succeeded. |
