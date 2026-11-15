@@ -191,3 +191,45 @@ Five deepseek smokes before any compose change. The smoke prints each non-pass o
 | `citation_provenance` | 4/5 | `section ods-vitamin-d#vitamin-d-introduction was not in this turn's evidence set` and `unknown section ods-vitamin-d#vitamin-d-and-health-cardiovascular-disease`. Stripped, not a rewrite by itself. |
 | evidence searches again | 5/5 | `evidence call 1 tool=search_evidence next=search_evidence`. The first search succeeded. |
 | evidence number rejected | 2/5 | `claim number 1 nmol is not in a cited section; cited sections state 0.4 ng, 1 ng, 2.5 nmol, ...`. A second `return_artifact` then succeeded. |
+
+### After the fix
+
+`8731222` stamps `proposal.food_id` from `log_meal` onto the meal artifact, lists those catalog ids and the evidence citation triples in the compose prompt and in a rewrite, and adds the artifact section ids to the set `checkCitations` judges. The four citation conditions are unchanged. `search_evidence` returns an error on a second call once the first call returned sections. `maxSteps` stays 6. The rewrite limit stays 2.
+
+Scripted `npm run eval:report -- --compare 2026-11-14T23-58-59Z-61225ad` was comparable, with 0 regressions (`datasetHash` `ef349b5016e4aaa6`, report `2026-11-15T00-37-35Z-8731222`).
+
+Five deepseek runs and one commandcode run. Every run exited 0, one terminal, `stopReason: write_proposal`, all three delegates `status=ok`. No output gate printed a non-pass verdict. Rewrites were 0, 0, 0, 0, 0. evidence_researcher calls were 3, 2, 2, 2, 2. Four of the five searched once and returned. Run 1 searched again; the tool rejected that call, and `return_artifact` then succeeded. No run retried a claim number.
+
+Medians are the middle of the five deepseek runs. The spread is the low and high.
+
+| | orchestrator calls | rewrites | wall clock (ms) | orchestrator cost (USD) | orchestrator latency (ms) | evidence calls |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| median | 2 | 0 | 19481 | 0.000983 | 6858 | 2 |
+| spread | 2–2 | 0–0 | 18618–22316 | 0.000964–0.001083 | 6493–6946 | 2–3 |
+
+| run | exit | stopReason | rewrites | wall (ms) | evidence calls | orchestrator in/out | orchestrator cost | orchestrator latency |
+| --- | ---: | --- | ---: | ---: | ---: | --- | ---: | ---: |
+| 1 | 0 | write_proposal | 0 | 19643 | 3 | 9512/998 | 0.001083 | 6942 |
+| 2 | 0 | write_proposal | 0 | 18663 | 2 | 9306/899 | 0.000983 | 6493 |
+| 3 | 0 | write_proposal | 0 | 22316 | 2 | 9189/1008 | 0.000964 | 6858 |
+| 4 | 0 | write_proposal | 0 | 18618 | 2 | 9321/925 | 0.000966 | 6531 |
+| 5 | 0 | write_proposal | 0 | 19481 | 2 | 9459/1033 | 0.001083 | 6946 |
+
+Per agent, median calls / input / output / cost / latency, then the spread. Reasoning tokens were 0.
+
+| agent | calls | input tokens | output tokens | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| meal_logger | 5 (4–5) | 10105 (6790–10190) | 1166 (769–1276) | 0.001298 (0.000966–0.001516) | 8151 (5868–8566) |
+| evidence_researcher | 2 (2–3) | 5296 (4832–8266) | 1580 (904–1727) | 0.001820 (0.001597–0.002060) | 7623 (6809–8465) |
+| planner | 2 (2–4) | 1452 (1446–3660) | 380 (343–661) | 0.000340 (0.000296–0.000593) | 3779 (3327–6931) |
+
+### Commandcode
+
+Exit 0. One terminal, `stopReason: write_proposal`. All three delegates `status=ok`. Rewrites 0. evidence_researcher calls 2 (search, then return). Wall clock 27689 ms (`routeMs` 1946, `executeMs` 15543, `composeMs` 10170).
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 2 | 9203 | 1315 | 0 | 0.003000 | 12066 |
+| meal_logger | 4 | 6743 | 746 | 0 | 0.001266 | 6591 |
+| evidence_researcher | 2 | 5284 | 1113 | 0 | 0.001786 | 7693 |
+| planner | 4 | 3602 | 661 | 0 | 0.000738 | 7567 |
