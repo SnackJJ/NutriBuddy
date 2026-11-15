@@ -65,4 +65,70 @@ describe("meal artifact", () => {
     });
     expect(seen).toContain('"grams":100');
   });
+
+  it("keeps the catalog food id log_meal returned", async () => {
+    const adapter: ModelAdapter = {
+      async generate(request): Promise<ModelResponse> {
+        const seen = request.messages
+          .filter((message) => message.role === "tool")
+          .map((message) => message.content)
+          .join("\n");
+        if (!seen.includes("food-egg-001")) {
+          return {
+            content: "",
+            stop: false,
+            usage: { promptTokens: 20, completionTokens: 5, totalTokens: 25 },
+            toolCalls: [
+              {
+                id: "log",
+                name: "log_meal",
+                args: { food_name: "egg", portion_g: 100, meal_type: "breakfast" },
+              },
+            ],
+          };
+        }
+        const grams = /"factId":"(f\d+)","value":100,"unit":"g"/.exec(seen)?.[1] ?? "";
+        return {
+          content: "",
+          stop: false,
+          usage: { promptTokens: 20, completionTokens: 5, totalTokens: 25 },
+          toolCalls: [
+            {
+              id: "done",
+              name: "return_artifact",
+              args: {
+                summary: "logged",
+                uncertainties: [],
+                proposals: [
+                  {
+                    proposalId: "p-egg",
+                    foodId: "egg",
+                    foodName: "egg",
+                    portionG: 100,
+                    factIds: grams ? [grams] : [],
+                    mealType: "breakfast",
+                  },
+                ],
+              },
+            },
+          ],
+        };
+      },
+    };
+    const artifacts = createArtifactStore();
+    const outcome = await runAgent("meal_logger", "记下鸡蛋", {
+      ctx: { adapter, ledger: createFactLedger(), artifacts, parentSpanId: "parent" },
+      logMeal: async () => ({
+        kind: "ok",
+        data: {
+          proposal_id: "p-egg",
+          proposal: { id: "p-egg", food_id: "food-egg-001", food_name: "egg", portion_g: 100 },
+        },
+      }),
+    });
+    expect(outcome).toMatchObject({ kind: "ok" });
+    expect(artifacts.list()[0]?.payload).toMatchObject({
+      proposals: [{ foodId: "food-egg-001" }],
+    });
+  });
 });

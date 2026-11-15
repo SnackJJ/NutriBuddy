@@ -126,6 +126,7 @@ function mealLogger(blob: string, joined: string): ModelResponse {
         proposals: [
           {
             proposalId,
+            foodId: "food-oatmeal-001",
             foodName: "燕麦",
             portionG: gramsFact?.value ?? 0,
             mealType: "breakfast",
@@ -274,6 +275,7 @@ export function createOrchestrationFixture(adapter: ModelAdapter, parentSpanId =
           proposal_id: "p-oats",
           proposal: {
             id: "p-oats",
+            food_id: "food-oatmeal-001",
             food_name: "燕麦",
             portion_g: portionG,
             meal_type: "breakfast",

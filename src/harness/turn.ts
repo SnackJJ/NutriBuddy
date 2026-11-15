@@ -21,6 +21,8 @@ import type { TraceEvent } from "./tracer";
 import { checkNumericProvenance } from "./numericProvenanceGate";
 import { exportGenAiTrace, genAiExportEnabled } from "../agent/telemetry/otel";
 import { createArtifactStore, type ArtifactStore, type StoredArtifact } from "../agent/orchestration/artifacts";
+import { composeAllowList, formatComposeAllow } from "../agent/orchestration/composeAllow";
+import { withRetrievedSections } from "../evidence/retrievalContext";
 import type { DelegateDeps } from "../agent/orchestration/delegates";
 import { executePlan } from "../agent/orchestration/executePlan";
 import { routeTurn } from "../agent/orchestration/planTurn";
@@ -764,8 +766,9 @@ const SUBMIT_CHOICE: ToolChoice = { type: "function", function: { name: "submit_
 const DIRECT_READ_TOOLS = new Set(["query_catalog", "recall_memory", "submit_answer"]);
 
 function composeQuestion(question: string, artifacts: ArtifactStore, ledger: FactLedger): string {
-  const summaries = artifacts.list().map((artifact) => `${artifact.agent}: ${artifact.summary}`).join("\n") || "(none)";
-  return `Question:\n${question}\n\nArtifacts:\n${summaries}\n\n${composeFactInstructions(ledger.all())}`;
+  const listed = artifacts.list();
+  const summaries = listed.map((artifact) => `${artifact.agent}: ${artifact.summary}`).join("\n") || "(none)";
+  return `Question:\n${question}\n\nArtifacts:\n${summaries}\n\n${formatComposeAllow(composeAllowList(listed))}\n\n${composeFactInstructions(ledger.all())}`;
 }
 
 function readToolSet(
@@ -812,6 +815,7 @@ function buildConsolidatedGateFeedback(
   return (
     `Your response was BLOCKED by safety checks:\n${reasons.map((r) => `  - ${r}`).join("\n")}\n\n` +
     `Rewrite the answer by calling submit_answer only. No other tool is available.\n` +
+    `${formatComposeAllow(composeAllowList(artifacts))}\n` +
     `${composeFactInstructions(facts)}\n` +
     (hints.length > 0 ? `${hints}\n` : "") +
     `Do not mention or recommend a blocked food or allergen.\n\n` +
@@ -972,6 +976,7 @@ function createLexicalBackstopCheck(
 async function runCitationCheck(
   result: TurnResult,
   ports: TurnPorts,
+  extraSectionIds: readonly string[],
 ): Promise<{ output: TypedOutput | undefined; verdict?: GateVerdictEventDetails }> {
   const citations = result.output?.citations ?? [];
   if (citations.length === 0) return { output: result.output };
@@ -994,7 +999,7 @@ async function runCitationCheck(
 
   const check = checkCitations({
     output: result.output,
-    evidenceSet: ports.evidenceSet,
+    evidenceSet: withRetrievedSections(ports.evidenceSet, extraSectionIds),
     entries,
     unavailableReason,
   });
@@ -1740,7 +1745,11 @@ async function* runUtteranceTurn(
     // Stripped before the other checks run, on purpose: the lexical backstop
     // (tier-2) has to see the answer as it will actually be delivered, and a
     // citation that is about to be removed must not be able to satisfy it.
-    const citationCheck = await runCitationCheck(result, ports);
+    const citationCheck = await runCitationCheck(
+      result,
+      ports,
+      composeAllowList(carriedArtifacts).citations.map((citation) => citation.sectionId),
+    );
     if (citationCheck.verdict) {
       yield createGateVerdictEvent(citationCheck.verdict, nextMetadata);
     }

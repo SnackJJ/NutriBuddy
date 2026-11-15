@@ -141,6 +141,7 @@ function loggingAdapter(): { adapter: ModelAdapter; calls: () => number } {
             proposals: [
               {
                 proposalId,
+                foodId: "food-chicken-001",
                 foodName: "chicken breast",
                 portionG: 200,
                 mealType: "lunch",

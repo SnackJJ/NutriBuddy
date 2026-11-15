@@ -34,6 +34,7 @@ const mealArtifact = z.object({
     .array(
       z.object({
         proposalId: z.string(),
+        foodId: z.string().min(1),
         foodName: z.string(),
         portionG: z.number(),
         factIds: z.array(z.string()),
@@ -121,7 +122,10 @@ function toolError(message: string): HandlerOutcome {
   return { kind: "typed_error", message, data: { error: message } };
 }
 
-function mealTools(deps: DelegateDeps): { tools: Map<string, ToolHandler>; schemas: ToolSchema[] } {
+function mealTools(
+  deps: DelegateDeps,
+  loggedFoodIds: Map<string, string>,
+): { tools: Map<string, ToolHandler>; schemas: ToolSchema[] } {
   const tools = new Map<string, ToolHandler>();
   const schemas: ToolSchema[] = [];
   tools.set("lookup_portion", async (args) => {
@@ -158,7 +162,20 @@ function mealTools(deps: DelegateDeps): { tools: Map<string, ToolHandler>; schem
     schemas.push(schema("query_catalog", "Look up catalog nutrition."));
   }
   if (deps.logMeal) {
-    tools.set("log_meal", deps.logMeal);
+    const logMeal = deps.logMeal;
+    tools.set("log_meal", async (args) => {
+      const outcome = await logMeal(args);
+      if (typeof outcome !== "string" && outcome.kind === "ok" && outcome.data && typeof outcome.data === "object" && !Array.isArray(outcome.data)) {
+        const proposal = (outcome.data as { proposal?: unknown }).proposal;
+        if (proposal && typeof proposal === "object" && !Array.isArray(proposal)) {
+          const row = proposal as { id?: unknown; food_id?: unknown };
+          if (typeof row.id === "string" && typeof row.food_id === "string" && row.food_id.length > 0) {
+            loggedFoodIds.set(row.id, row.food_id);
+          }
+        }
+      }
+      return outcome;
+    });
     schemas.push(LOG_MEAL_SCHEMA);
   }
   return { tools, schemas };
@@ -175,6 +192,9 @@ function evidenceTools(deps: DelegateDeps): {
   const tools = new Map<string, ToolHandler>();
   tools.set("search_evidence", async (args) => {
     if (!deps.searchEvidence) return toolError("retrieval unavailable");
+    if (found.length > 0) {
+      return toolError("search_evidence already returned sections. Cite those and call return_artifact. Do not search again.");
+    }
     const hits = await deps.searchEvidence(String(args.query ?? ""));
     for (const hit of hits) {
       found.push(hit.sectionId);
@@ -276,7 +296,8 @@ function planNumbersAreFactIds(
 }
 
 function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>> {
-  const built = mealTools(deps);
+  const loggedFoodIds = new Map<string, string>();
+  const built = mealTools(deps, loggedFoodIds);
   return {
     name: "meal_logger",
     briefSchema: brief,
@@ -286,8 +307,13 @@ function mealSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof mealArtifact>
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the meal_logger. For each food, call lookup_portion. Try the user's word first. If it misses, call again with the English food name, a catalog portion name (bowl, cup, piece, large, medium), and count. Call log_meal with the returned grams. Copy every log_meal result into proposals (proposal_id, food_name, portion_g, and the portion fact id). proposals must not be empty. In the summary, write a quantity as {{fact:id}}. Do not type the digits.",
+      "You are the meal_logger. For each food, call lookup_portion. Try the user's word first. If it misses, call again with the English food name, a catalog portion name (bowl, cup, piece, large, medium), and count. Call log_meal with the returned grams. Copy every log_meal result into proposals: proposal_id, food_id from proposal.food_id (a catalog id such as food-egg-001, not the food name), food_name, portion_g, and the portion fact id. proposals must not be empty. In the summary, write a quantity as {{fact:id}}. Do not type the digits.",
     validate: (artifact, ledger) => {
+      for (const proposal of artifact.proposals) {
+        const foodId = loggedFoodIds.get(proposal.proposalId);
+        if (!foodId) return `proposal ${proposal.proposalId} was not returned by log_meal`;
+        proposal.foodId = foodId;
+      }
       const prose = artifact.proposals.map((proposal) => `${proposal.portionG} g`).join(" ");
       const ids = artifact.proposals.flatMap((proposal) => proposal.factIds);
       const check = checkNumericProvenance({
@@ -313,7 +339,7 @@ function evidenceSpec(deps: DelegateDeps): SubagentSpec<z.infer<typeof evidenceA
     tools: built.tools,
     toolSchemas: built.schemas,
     systemPrompt:
-      "You are the evidence_researcher. Call search_evidence and cite only sections it returned. A number in a claim must appear with the same unit in a cited section. If it does not, use a number the error lists, or remove the number.",
+      "You are the evidence_researcher. Call search_evidence once. If it returns sections, cite those and call return_artifact. Do not search again unless the first result has no sections. Cite only sections it returned. Do not write a number unless that exact value and unit appear in a section you cite. If you are unsure, omit the number. If a number is rejected, use a number the error lists, or remove the number.",
     ground: (artifact, ledger, scope) =>
       groundClaimNumbers(artifact.claims, artifact.citations, built.texts, ledger, scope),
     validate: async (artifact) => {
