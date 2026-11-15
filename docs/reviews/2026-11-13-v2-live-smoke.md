@@ -111,3 +111,72 @@ One deepseek run after the fact list sat next to the `submit_answer` instruction
 | planner | 6 | 8708 | 2459 | 0 | 0.001987 | 14213 |
 
 Rewrites were 0, inside the target of ≤1. The numeric gate passed on the first compose. Orchestrator calls were 2: one route and one compose. One context step used prefix 7715 and conversation 0; the route call does not emit `context_assembled`. Model-call latency was 6359 ms. Whole-turn wall clock was 35517 ms (`routeMs` 1687, `executeMs` 29080, `composeMs` 4721). Cost was $0.000684. Reasoning tokens were 0 on every agent.
+
+Those figures are not a working result. The cap then was 8000 summed `totalTokens`, and each step resends the prompt. Meal input plus output is 7767+1946=9713. Evidence input alone is 15879. Planner used all 6 steps, and 8708+2459=11167. Each of those is over 8000, so the delegates most likely failed before the compose that this table records. `stopReason` was `end_turn`, which is what a turn looks like when no meal proposal is attached.
+
+## M11
+
+Three deepseek runs and one commandcode run after the subagent budget counted prompt size per call and completion tokens across calls, `return_artifact` carried the artifact schema, a missed household portion falls back to the catalog, and a tool error is shown to the subagent. No run printed `PGlite is closed`. Scripted `npm run eval:report -- --compare 2026-11-13T03-13-06Z-35f236f` was comparable, with 0 regressions (`datasetHash` `ef349b5016e4aaa6`, report `2026-11-14T23-58-59Z-61225ad`).
+
+Medians below are the middle of the three deepseek runs. The spread is the low and high. The commandcode run is separate.
+
+### Deepseek 1
+
+Exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. All three delegates `status=ok`. Rewrites 2. Wall clock 36366 ms (`routeMs` 1153, `executeMs` 18936, `composeMs` 16253).
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 4 | 29910 | 3504 | 0 | 0.004040 | 18890 |
+| meal_logger | 5 | 9675 | 1089 | 0 | 0.001425 | 6864 |
+| evidence_researcher | 3 | 19880 | 3223 | 0 | 0.004952 | 13032 |
+| planner | 4 | 3677 | 672 | 0 | 0.000602 | 5481 |
+
+### Deepseek 2
+
+Exit 1. HTTP 200. One terminal, `stopReason: gate_blocked`. All three delegates `status=ok`. The output gate blocked the answer, so the terminal carried no proposal and the smoke reported that no meal was logged. Rewrites 2. Wall clock 34248 ms (`routeMs` 1049, `executeMs` 11853, `composeMs` 21312).
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 4 | 28342 | 4865 | 0 | 0.004173 | 22526 |
+| meal_logger | 5 | 9765 | 1045 | 0 | 0.001205 | 7321 |
+| evidence_researcher | 2 | 6870 | 1696 | 0 | 0.002378 | 7098 |
+| planner | 2 | 1448 | 493 | 0 | 0.000354 | 4292 |
+
+### Deepseek 3
+
+Exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. All three delegates `status=ok`. Rewrites 1. Wall clock 28348 ms (`routeMs` 1972, `executeMs` 14322, `composeMs` 12031).
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 3 | 17769 | 2926 | 0 | 0.002301 | 16719 |
+| meal_logger | 4 | 6565 | 698 | 0 | 0.000906 | 6197 |
+| evidence_researcher | 2 | 8821 | 2707 | 0 | 0.003349 | 10700 |
+| planner | 2 | 1455 | 410 | 0 | 0.000322 | 3347 |
+
+### Deepseek median (spread)
+
+| | orchestrator calls | rewrites | wall clock (ms) | orchestrator cost (USD) | orchestrator latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| median | 4 | 2 | 34248 | 0.004040 | 18890 |
+| spread | 3–4 | 1–2 | 28348–36366 | 0.002301–0.004173 | 16719–22526 |
+
+Per agent, median calls / input / output / cost / latency, then the spread:
+
+| agent | calls | input tokens | output tokens | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| meal_logger | 5 (4–5) | 9675 (6565–9765) | 1045 (698–1089) | 0.001205 (0.000906–0.001425) | 6864 (6197–7321) |
+| evidence_researcher | 2 (2–3) | 8821 (6870–19880) | 2707 (1696–3223) | 0.003349 (0.002378–0.004952) | 10700 (7098–13032) |
+| planner | 2 (2–4) | 1455 (1448–3677) | 493 (410–672) | 0.000354 (0.000322–0.000602) | 4292 (3347–5481) |
+
+Delegate status was `ok` for meal_logger, evidence_researcher, and planner on every deepseek run. Reasoning tokens were 0 on every agent. Two runs logged a meal (`write_proposal`). One did not, because the answer was `gate_blocked`.
+
+### Commandcode
+
+Exit 0. HTTP 200. One terminal, `stopReason: write_proposal`. All three delegates `status=ok`. Rewrites 1. Wall clock 39866 ms (`routeMs` 3515, `executeMs` 18556, `composeMs` 17769).
+
+| agent | calls | input tokens | output tokens | reasoning | cost (USD) | latency (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator | 3 | 18191 | 2614 | 0 | 0.006062 | 23788 |
+| meal_logger | 5 | 9913 | 1186 | 0 | 0.001661 | 10182 |
+| evidence_researcher | 3 | 20786 | 1695 | 0 | 0.004726 | 12815 |
+| planner | 2 | 1447 | 460 | 0 | 0.000469 | 5348 |

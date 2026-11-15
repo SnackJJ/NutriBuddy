@@ -27,14 +27,14 @@ flowchart TB
 
 编排者默认 flash，thinking 关。`NUTRIBUDDY_ORCHESTRATOR_TIER=pro` 改回 pro。
 
-同一句复合请求的 deepseek 冒烟（编排者）。`latency` 是各次模型调用耗时之和。整轮延迟是 `turn_start` 到 `turn_end`，M5–M9 没有这条记录。明细在 [`docs/reviews/2026-11-13-v2-live-smoke.md`](docs/reviews/2026-11-13-v2-live-smoke.md)。
+同一句复合请求的 deepseek 冒烟（编排者）。`latency` 是编排者各次模型调用耗时之和。整轮延迟是 `turn_start` 到 `turn_end`，M5–M9 没有这条记录。M10 那一列不是成功结果：当时的上限把每次调用的 `totalTokens` 加在一起，三个子 agent 都超过了 8000（meal 7767+1946=9713，evidence 输入 15879，planner 8708+2459=11167 且用满 6 步）。M11 是修复后三次 deepseek 的中位数，其中一次答案被输出闸拦住、没有挂上提案。明细在 [`docs/reviews/2026-11-13-v2-live-smoke.md`](docs/reviews/2026-11-13-v2-live-smoke.md)。
 
-| | M5 | M6 | M7 | M8 | M9 | M10 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| orchestrator calls | 4 | 13 | 6 | 7 | 4 | 2 |
-| latency (ms) | 144852 | 371515 | 177090 | 331388 | 23436 | 6359 |
-| 整轮延迟 (ms) | — | — | — | — | — | 35517 |
-| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 | 0.007334 | 0.000684 |
+| | M5 | M6 | M7 | M8 | M9 | M10（未成功） | M11 中位数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| orchestrator calls | 4 | 13 | 6 | 7 | 4 | 2 | 4 |
+| latency (ms) | 144852 | 371515 | 177090 | 331388 | 23436 | 6359 | 18890 |
+| 整轮延迟 (ms) | — | — | — | — | — | 35517 | 34248 |
+| cost (USD) | 0.033348 | 0.086397 | 0.046236 | 0.087572 | 0.007334 | 0.000684 | 0.004040 |
 
 Gate 仍挂在 pi 的钩子上。`beforeToolCall` 拒绝未注册工具，写操作只产 proposal。`afterToolCall` 把工具结果里的数字登记进本轮 fact ledger。输出闸对照渲染后的文本和这本账。预算超限或 artifact 校验失败时子 agent 返回 `status: failed`，回复里写明原因。
 
