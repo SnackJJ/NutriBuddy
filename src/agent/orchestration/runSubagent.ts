@@ -292,7 +292,7 @@ export async function runSubagent<Artifact>(
   for (const [name, handler] of spec.tools) {
     tools.set(name, recordingTool(name, handler, ctx.ledger, spec.name, spanId));
   }
-  const returnArtifact: ToolHandler = async (args) => {
+  const returnArtifact: ToolHandler = async (args): Promise<HandlerOutcome> => {
     const parsed = spec.artifactSchema.safeParse(args);
     if (!parsed.success) {
       lastReject = formatIssues(parsed.error.issues);

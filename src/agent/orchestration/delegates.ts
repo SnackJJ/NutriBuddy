@@ -132,11 +132,12 @@ function mealTools(deps: DelegateDeps): { tools: Map<string, ToolHandler>; schem
     if (!Number.isInteger(count) || count < 1 || count > 20) return toolError("count must be a whole number from 1 to 20");
     const userHit = deps.portionLookup ? await deps.portionLookup.lookup(alias, foodRef) : null;
     const catalogGrams = !userHit && foodRef && deps.catalogPortion ? deps.catalogPortion(foodRef, alias) : null;
-    if (!userHit && catalogGrams === null) return toolError(`no portion alias for ${alias}`);
+    const resolvedRef = userHit?.foodRef ?? foodRef;
+    if ((!userHit && catalogGrams === null) || !resolvedRef) return toolError(`no portion alias for ${alias}`);
     const grams = (userHit?.grams ?? catalogGrams ?? 0) * count;
     return ok({
       alias: userHit?.alias ?? normalizeAlias(alias),
-      foodRef: userHit?.foodRef ?? foodRef,
+      foodRef: resolvedRef,
       grams,
       count,
       source: userHit ? "user" : "catalog",
