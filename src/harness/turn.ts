@@ -10,6 +10,7 @@ import type {
   ModelCallUsageTracePayload,
   ModelTier,
   ModelUsage,
+  ProceduralProposalData,
   TerminalResult,
   ToolChoice,
   ToolHandler,
@@ -17,6 +18,12 @@ import type {
   TypedOutput,
   WriteProposalData,
 } from "./types";
+import type {
+  ProceduralConfirmPort,
+  ProceduralProposalKind,
+  ProceduralProposalPayload,
+  TurnProceduralMeta,
+} from "../agent/procedural/types";
 import type { TraceEvent } from "./tracer";
 import { checkNumericProvenance } from "./numericProvenanceGate";
 import { exportGenAiTrace, genAiExportEnabled } from "../agent/telemetry/otel";
@@ -109,8 +116,12 @@ export type { FoodRef, RuleRef, TypedOutput } from "./types";
  *
  * 1.17.0 adds optional `timings` on `turn_end`: wall clock from the start of
  * the turn to the terminal, plus route, execute, and compose durations.
+ *
+ * 1.18.0 adds optional `procedural` metadata on `turn_start` / `context_assembled`,
+ * `proceduralProposal` on `turn_end.result`, and rerank observability fields on
+ * `turn_start.retrieval`. Additive and backward-compatible.
  */
-export const SCHEMA_VERSION = "1.17.0";
+export const SCHEMA_VERSION = "1.18.0";
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CONFIRM_PORTS_INCOMPLETE = "confirm_ports_incomplete";
 
@@ -131,9 +142,10 @@ export interface ProposalConfirmInput {
   readonly feedback?: string;
   /**
    * `meal` (default) commits a meal proposal. `memory` confirms or rejects
-   * a pending memory row through the same short-circuit.
+   * a pending memory row through the same short-circuit. `procedural` commits
+   * or voids a pending routine / style-preference proposal.
    */
-  readonly kind?: "meal" | "memory";
+  readonly kind?: "meal" | "memory" | "procedural";
   /** User-edited grams. The commit function writes a portion alias when this differs. */
   readonly portionG?: number;
   /** The user's word for that portion ("一碗"). */
@@ -168,6 +180,7 @@ export interface ConfirmPorts {
   readonly sessionUserId: string;
   readonly clock?: Clock;
   readonly layeredMemory?: MemoryConfirmPort;
+  readonly proceduralStore?: ProceduralConfirmPort;
 }
 
 /**
@@ -189,6 +202,8 @@ export interface TurnPorts extends Omit<RunTurnInput, "userInput"> {
   readonly proposalStore?: ProposalStore;
   /** Pending-memory confirm/reject (RFC 0020 M3). Meal confirm ignores it. */
   readonly layeredMemory?: MemoryConfirmPort;
+  /** Pending procedural routine / style-preference confirm/void port. */
+  readonly proceduralStore?: ProceduralConfirmPort;
   /**
    * Meal ledger store for non-confirm paths. Confirm writes go only through
    * proposalStore.commitProposalAndInsertMeal (RFC 0001 Phase 1).
@@ -263,6 +278,7 @@ export function resolveConfirmPorts(
     sessionUserId: ports.sessionUserId,
     clock: ports.clock,
     layeredMemory: ports.layeredMemory,
+    proceduralStore: ports.proceduralStore,
   };
 }
 
@@ -360,6 +376,8 @@ export interface TurnStartEvent extends TurnEvent {
   readonly evidenceSet?: TurnEvidenceSet;
   /** What retrieval contributed to this turn (RFC 0013 §5). */
   readonly retrieval?: TurnRetrieval;
+  /** Matched style policy & active routines injected into this turn. */
+  readonly procedural?: TurnProceduralMeta;
 }
 
 /**
@@ -387,6 +405,13 @@ export interface TurnRetrieval {
   }[];
   /** Present when retrieval returned nothing; absent when it returned hits. */
   readonly degraded?: "unavailable" | "no_hits";
+  /** Two-stage rerank observability (Recall -> Rerank). */
+  readonly rerankEnabled?: boolean;
+  readonly rerankFallback?: boolean;
+  readonly candidateCount?: number;
+  readonly latencyMs?: number;
+  readonly rerankModel?: string;
+  readonly rerankFallbackReason?: string;
 }
 
 export interface TurnStepEvent extends TurnEvent {
@@ -404,6 +429,8 @@ export interface TurnContextAssembledEvent extends TurnEvent {
   readonly sections: readonly ContextSectionReport[];
   /** Memories placed in the recalled section. Omitted when recall added none. */
   readonly memoryIds?: readonly string[];
+  /** Procedural memory policy & triggered routine ids/versions for this turn. */
+  readonly procedural?: TurnProceduralMeta;
 }
 
 export interface TurnModelCallEvent extends TurnEvent {
@@ -500,6 +527,7 @@ function createTurnStartEvent(
     // Same reasoning for retrieval: a turn with no retrieval wired and a turn
     // whose retrieval found nothing must not look alike in a trace.
     ...(ports.retrievalProvenance ? { retrieval: ports.retrievalProvenance } : {}),
+    ...(ports.proceduralMeta ? { procedural: ports.proceduralMeta } : {}),
   };
 }
 
@@ -694,6 +722,30 @@ function isContextSectionReport(value: unknown): value is ContextSectionReport {
   );
 }
 
+function isTurnProceduralMeta(value: unknown): value is TurnProceduralMeta {
+  if (!isRecord(value)) return false;
+  if (
+    typeof value.policyId !== "string" ||
+    typeof value.policyVersion !== "string" ||
+    typeof value.policyHash !== "string" ||
+    (value.goalType !== null && typeof value.goalType !== "string") ||
+    (value.styleSource !== "preset" && value.styleSource !== "custom") ||
+    (value.styleVersion !== undefined && typeof value.styleVersion !== "number") ||
+    !Array.isArray(value.routines)
+  ) {
+    return false;
+  }
+  return value.routines.every(
+    (r) =>
+      isRecord(r) &&
+      typeof r.id === "string" &&
+      typeof r.slug === "string" &&
+      typeof r.name === "string" &&
+      typeof r.version === "number" &&
+      typeof r.triggerScene === "string",
+  );
+}
+
 function createContextAssembledEvent(
   step: number,
   tracer: TurnPorts["tracer"],
@@ -715,12 +767,17 @@ function createContextAssembledEvent(
     ) {
       return undefined;
     }
+    const procedural = (parsed as { procedural?: unknown }).procedural;
+    if (procedural !== undefined && !isTurnProceduralMeta(procedural)) {
+      return undefined;
+    }
     return {
       ...nextMetadata(),
       type: "context_assembled",
       step,
       sections,
       ...(memoryIds && memoryIds.length > 0 ? { memoryIds } : {}),
+      ...(procedural ? { procedural } : {}),
     };
   } catch {
     return undefined;
@@ -763,7 +820,14 @@ function createToolGateVerdict(outcome: ToolOutcome): GateVerdictEventDetails {
  *  share one regenerate budget. */
 const MAX_OUTPUT_GATE_RETRIES = 2;
 const SUBMIT_CHOICE: ToolChoice = { type: "function", function: { name: "submit_answer" } };
-const DIRECT_READ_TOOLS = new Set(["query_catalog", "recall_memory", "submit_answer"]);
+const DIRECT_READ_TOOLS = new Set([
+  "query_catalog",
+  "recall_memory",
+  "list_routines",
+  "propose_routine",
+  "propose_style_preference",
+  "submit_answer",
+]);
 
 function composeQuestion(question: string, artifacts: ArtifactStore, ledger: FactLedger): string {
   const listed = artifacts.list();
@@ -1338,9 +1402,42 @@ function readAllergenCoverage(
   return undefined;
 }
 
+function isProceduralProposalKind(value: string | undefined): value is ProceduralProposalKind {
+  return value === "routine_upsert" || value === "routine_toggle" || value === "style_update";
+}
+
+function parseProceduralProposalData(data: unknown): ProceduralProposalData | undefined {
+  if (!isRecord(data) || !isRecord(data.proposal)) return undefined;
+  const topProposalId = readString(data, "proposal_id");
+  const proposal = data.proposal;
+  const nestedId = readString(proposal, "id");
+  const proposalKind = readString(proposal, "proposal_kind");
+  const summary = readString(proposal, "summary");
+  const createdAt = readString(proposal, "created_at");
+  if (
+    !topProposalId ||
+    !nestedId ||
+    topProposalId !== nestedId ||
+    !isProceduralProposalKind(proposalKind) ||
+    !summary ||
+    !createdAt ||
+    !isRecord(proposal.payload)
+  ) {
+    return undefined;
+  }
+  return {
+    proposalId: nestedId,
+    proposalKind,
+    summary,
+    payload: proposal.payload as unknown as ProceduralProposalPayload,
+    createdAt,
+  };
+}
+
 interface UtteranceTurnOutput {
   readonly result: TurnResult;
   readonly writeProposal?: WriteProposalData;
+  readonly proceduralProposal?: ProceduralProposalData;
   readonly resolverMiss?: ResolverMissProjection;
   readonly phases: Pick<TurnTimings, "routeMs" | "executeMs" | "composeMs">;
 }
@@ -1433,6 +1530,7 @@ async function* runUtteranceTurn(
   }
   let result: TurnResult | undefined;
   let lastWriteProposalData: WriteProposalData | undefined;
+  let lastProceduralProposalData: ProceduralProposalData | undefined;
   let lastResolverMiss: ResolverMissProjection | undefined;
   let lastLogMealActArgs: Readonly<Record<string, unknown>> | undefined;
   let outputGateFailReasons: readonly string[] = [];
@@ -1531,6 +1629,7 @@ async function* runUtteranceTurn(
     // RFC 0004: do not leak resolver miss from a blocked attempt into a later retry.
     lastResolverMiss = undefined;
     lastWriteProposalData = undefined;
+    lastProceduralProposalData = undefined;
     lastLogMealActArgs = undefined;
     if (proposalFactIds.length > 0) {
       ledger.drop(proposalFactIds);
@@ -1668,6 +1767,13 @@ async function* runUtteranceTurn(
           }
         }
 
+        if (
+          outcome.kind === "ok" &&
+          (outcome.name === "propose_routine" || outcome.name === "propose_style_preference")
+        ) {
+          lastProceduralProposalData = parseProceduralProposalData(outcome.data);
+        }
+
         if (outcome.kind === "typed_miss" && outcome.name === "log_meal") {
           lastResolverMiss = projectResolverMiss(
             outcome.data,
@@ -1694,6 +1800,7 @@ async function* runUtteranceTurn(
           return {
             result,
             writeProposal: lastWriteProposalData,
+            proceduralProposal: lastProceduralProposalData,
             resolverMiss: lastResolverMiss,
             phases,
           };
@@ -1834,6 +1941,7 @@ async function* runUtteranceTurn(
     writeProposal:
       lastWriteProposalData ??
       mealProposalFromArtifacts(artifacts.list(), clock().toISOString(), ledger.all()),
+    proceduralProposal: lastProceduralProposalData,
     resolverMiss: lastResolverMiss,
     phases,
   };
@@ -2015,9 +2123,11 @@ function createRunTurnInput(
     summaryCache: ports.summaryCache,
     contextBudget: ports.contextBudget,
     coreMemory: ports.coreMemory,
+    proceduralMemory: ports.proceduralMemory,
     recalledMemory: ports.recalledMemory,
     todayState: ports.todayState,
     memoryIds: ports.memoryIds,
+    proceduralMeta: ports.proceduralMeta,
     systemPrompt: ports.systemPrompt,
     tier: ports.tier,
     thinking: ports.thinking,
@@ -2069,6 +2179,14 @@ function createCommitGateDetails(
   }
 
   if (result.stopReason === "write_proposal") {
+    if (result.proceduralProposal && !writeProposal) {
+      return {
+        checkpoint: "commit",
+        verdict: "pass",
+        checkName: COMMIT_GATE_CHECK,
+        evidence: `Procedural proposal ${result.proceduralProposal.proposalId} stored — no live routine/style mutation occurred`,
+      };
+    }
     return {
       checkpoint: "commit",
       verdict: "pass",
@@ -2245,6 +2363,7 @@ async function* runTurn(
 
   let result: TurnResult;
   let writeProposal: WriteProposalData | undefined;
+  let proceduralProposal: ProceduralProposalData | undefined;
   let confirmCommitVerdict: CommitGateVerdict | undefined;
 
   const mergedPorts: TurnPorts = {
@@ -2263,6 +2382,7 @@ async function* runTurn(
       result = utteranceOutput.result;
       phases = utteranceOutput.phases;
       writeProposal = utteranceOutput.writeProposal;
+      proceduralProposal = utteranceOutput.proceduralProposal;
       if (utteranceOutput.resolverMiss) {
         result = {
           ...result,
@@ -2307,8 +2427,20 @@ async function* runTurn(
       ...result,
       stopReason: "write_proposal",
       proposal: writeProposal,
+      ...(proceduralProposal ? { proceduralProposal } : {}),
       safetyNotices,
       resolverMiss: undefined,
+    };
+  } else if (
+    proceduralProposal &&
+    result.stopReason !== "gate_blocked" &&
+    result.stopReason !== "crash" &&
+    result.stopReason !== "write_proposal"
+  ) {
+    result = {
+      ...result,
+      stopReason: "write_proposal",
+      proceduralProposal,
     };
   }
 

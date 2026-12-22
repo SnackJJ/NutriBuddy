@@ -52,6 +52,7 @@ import {
 } from "./stores/evidence";
 import type { LoadedEvidence } from "../evidence/registry";
 import type { EmbeddingPort } from "../evidence/embedding";
+import { createConfiguredReranker, type RerankerPort } from "../evidence/reranker";
 import {
   loadEvidenceHits,
   loadRetrievalEvidence,
@@ -77,6 +78,7 @@ import {
   createLocalMealLogStore,
   createLocalAgentMemoryStore,
   createLocalMemoryStore,
+  createLocalProceduralStore,
   createLocalProposalStore,
   createLocalQueryRunner,
   createLocalTraceStore,
@@ -121,6 +123,9 @@ export interface LocalPortsOptions {
 
   /** Quota limits; defaults to `parseQuotaLimits()` (a soft cap on the desktop). */
   readonly quotaLimits?: QuotaLimits;
+
+  /** Optional Stage-2 reranker override; defaults to env (`NUTRIBUDDY_RERANK_PROVIDER`). */
+  readonly reranker?: RerankerPort;
 }
 
 /** The provenance a turn reports when retrieval could not run at all. */
@@ -216,6 +221,8 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
 
   const quotaLimits = options.quotaLimits ?? parseQuotaLimits();
   const embed = options.embed;
+  const configuredReranker = createConfiguredReranker(process.env);
+  const reranker = options.reranker ?? configuredReranker.reranker;
 
   // The pinned set is byte-stable, so it is loaded once per host instance
   // (RFC 0011 §3.7). A registry read failure leaves the turn answering without
@@ -264,6 +271,10 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
         db,
         userId: subjectId,
         embed,
+      }),
+      proceduralStore: createLocalProceduralStore({
+        db,
+        userId: subjectId,
       }),
       portionLookup: createLocalPortionLookup(db, subjectId),
       dailyUsage,
@@ -314,7 +325,15 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
         if (!embed) return [];
         try {
           return await loadEvidenceHits({
-            retriever: createLocalRetriever({ db, embed }),
+            retriever: createLocalRetriever({
+              db,
+              embed,
+              reranker,
+              rerankTimeoutMs: configuredReranker.timeoutMs,
+              rerankCandidates: configuredReranker.candidateLimit,
+              onRerankFallback: (reason) =>
+                console.warn(`[chat] rerank failed; fell back to coarse RRF (${reason})`),
+            }),
             texts: createLocalEvidenceTextSource(db),
             query,
           });
@@ -335,6 +354,11 @@ export function createLocalPorts(options: LocalPortsOptions): HostPorts {
           const retriever = createLocalRetriever({
             db,
             embed,
+            reranker,
+            rerankTimeoutMs: configuredReranker.timeoutMs,
+            rerankCandidates: configuredReranker.candidateLimit,
+            onRerankFallback: (reason) =>
+              console.warn(`[chat] rerank failed; fell back to coarse RRF (${reason})`),
             onFailure: (side, error) =>
               console.error(
                 `[chat] retrieval ${side} side failed; answering without retrieved evidence`,

@@ -85,6 +85,10 @@ export async function handleProposalConfirm(
     return confirmMemory(input, ports);
   }
 
+  if (input.kind === "procedural") {
+    return confirmProcedural(input, ports);
+  }
+
   if (confirmed) {
     const edit =
       typeof input.portionG === "number" && input.portionG > 0
@@ -179,6 +183,79 @@ async function confirmMemory(
     const cause = error instanceof Error ? error.message : String(error);
     return createProposalConfirmOutcome(
       createEndTurnResult(`Memory ${input.proposalId} update failed.`),
+      "error",
+      cause,
+    );
+  }
+}
+
+async function confirmProcedural(
+  input: ProposalConfirmInput,
+  ports: ConfirmPorts,
+): Promise<ProposalConfirmOutcome> {
+  const store = ports.proceduralStore;
+  if (!store) {
+    return createProposalConfirmOutcome(
+      createEndTurnResult(
+        `Procedural proposal ${input.proposalId} cannot be processed: procedural store missing.`,
+      ),
+      "error",
+      "procedural store missing",
+    );
+  }
+
+  try {
+    if (input.confirmed) {
+      const outcome = await store.commitProposal(input.proposalId);
+      switch (outcome.kind) {
+        case "committed":
+          return createProposalConfirmOutcome(
+            createEndTurnResult(createProposalConfirmReply(input)),
+            "pass",
+            `Procedural proposal ${outcome.proposalId} committed — ${outcome.targetKind} ${outcome.targetId} (v${outcome.version})`,
+          );
+        case "not_committable":
+          return createProposalConfirmOutcome(
+            createEndTurnResult(`Procedural proposal ${input.proposalId} cannot be committed.`),
+            "block",
+            NOT_COMMITTABLE,
+            NOT_COMMITTABLE,
+          );
+        case "error":
+          return createProposalConfirmOutcome(
+            createEndTurnResult(`Procedural proposal ${input.proposalId} commit failed.`),
+            "error",
+            outcome.cause,
+          );
+      }
+    }
+
+    const outcome = await store.voidProposal(input.proposalId);
+    switch (outcome.kind) {
+      case "voided":
+        return createProposalConfirmOutcome(
+          createEndTurnResult(createProposalConfirmReply(input)),
+          "pass",
+          `Procedural proposal ${input.proposalId} explicitly rejected by user`,
+        );
+      case "not_committable":
+        return createProposalConfirmOutcome(
+          createEndTurnResult(`Procedural proposal ${input.proposalId} cannot be voided.`),
+          "block",
+          NOT_COMMITTABLE,
+          NOT_COMMITTABLE,
+        );
+      case "error":
+        return createProposalConfirmOutcome(
+          createEndTurnResult(`Procedural proposal ${input.proposalId} void failed.`),
+          "error",
+          outcome.cause,
+        );
+    }
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    return createProposalConfirmOutcome(
+      createEndTurnResult(`Procedural proposal ${input.proposalId} update failed.`),
       "error",
       cause,
     );

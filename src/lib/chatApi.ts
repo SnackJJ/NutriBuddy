@@ -33,7 +33,7 @@ export interface ProposalConfirmChatBody {
   readonly proposalId: string;
   readonly confirmed: boolean;
   readonly feedback?: string;
-  readonly kind?: "meal" | "memory";
+  readonly kind?: "meal" | "memory" | "procedural";
   readonly portionG?: number;
   readonly portionAlias?: string;
 }
@@ -81,8 +81,8 @@ function parseProposalConfirmBody(body: Record<string, unknown>): TurnInput {
   }
 
   const kind = body.kind;
-  if (kind !== undefined && kind !== "meal" && kind !== "memory") {
-    throw new Error("kind must be meal or memory for proposal_confirm turns");
+  if (kind !== undefined && kind !== "meal" && kind !== "memory" && kind !== "procedural") {
+    throw new Error("kind must be meal, memory, or procedural for proposal_confirm turns");
   }
 
   const portionG = body.portionG;
@@ -206,8 +206,10 @@ export interface BuildChatTurnPortsInput {
   readonly summaryCache?: SummaryCache;
   readonly contextBudget?: ContextBudget;
   readonly coreMemory?: string;
+  readonly proceduralMemory?: string;
   readonly recalledMemory?: string;
   readonly memoryIds?: readonly string[];
+  readonly proceduralMeta?: import("../agent/procedural/types").TurnProceduralMeta;
 }
 
 /**
@@ -242,6 +244,7 @@ export function assembleChatTurnPorts(
         | "crashReply"
         | "requireTools"
         | "layeredMemory"
+        | "proceduralStore"
         | "tier"
         | "agent"
         | "spanId"
@@ -287,9 +290,12 @@ export function assembleChatTurnPorts(
     summaryCache: input.summaryCache,
     contextBudget: input.contextBudget,
     coreMemory: input.coreMemory,
+    proceduralMemory: input.proceduralMemory,
     recalledMemory: input.recalledMemory,
     memoryIds: input.memoryIds,
+    proceduralMeta: input.proceduralMeta,
     layeredMemory: input.layeredMemory,
+    proceduralStore: input.proceduralStore,
     tier: input.tier,
     thinking: input.thinking,
     agent: input.agent,

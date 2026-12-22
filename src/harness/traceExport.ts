@@ -205,7 +205,13 @@ function timelineDetail(event: AnyTurnEvent, options: RedactionOptions): string 
     case "context_assembled": {
       const sections = event.sections.map((section) => `${section.name}=${section.tokens}`).join(" ");
       const memories = event.memoryIds?.length ? ` memories=${event.memoryIds.join(",")}` : "";
-      return `${sections}${memories}`;
+      const proc = event.procedural
+        ? ` policy=${event.procedural.policyId}@${event.procedural.policyVersion}` +
+          (event.procedural.routines.length > 0
+            ? ` routines=${event.procedural.routines.map((r) => `${r.slug}@v${r.version}`).join(",")}`
+            : "")
+        : "";
+      return `${sections}${memories}${proc}`;
     }
     case "model_call": {
       const cost = event.costUsd === undefined ? "-" : `$${event.costUsd}`;

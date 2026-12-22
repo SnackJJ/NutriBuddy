@@ -1,3 +1,6 @@
+import type { ProceduralProposalData } from "../agent/procedural/types";
+export type { ProceduralProposalData };
+
 // 八模块共享的窄类型。本切片只用到 Loop / ContextAssembler / ModelAdapter / Tracer
 // 所需的最小子集；工具 / 检索 / 记忆 / Verifier 的类型留到各自切片再加。
 
@@ -239,6 +242,11 @@ export interface TerminalResult {
    * or a plan. The turn attaches every artifact the turn stored.
    */
   readonly artifacts?: readonly import("../agent/orchestration/artifacts").StoredArtifact[];
+  /**
+   * Procedural memory write-proposal payload carried when stopReason is
+   * "write_proposal" for a routine or style preference update.
+   */
+  readonly proceduralProposal?: ProceduralProposalData;
 }
 
 /**

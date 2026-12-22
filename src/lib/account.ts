@@ -31,6 +31,9 @@ export const ACCOUNT_SCOPED_TABLES = [
   "memories",
   "memory_curator_watermarks",
   "portion_aliases",
+  "procedural_proposals",
+  "procedural_routines",
+  "procedural_style_preferences",
 ] as const;
 
 /** Tables that must be *unchanged* by a deletion: the shared corpus. */

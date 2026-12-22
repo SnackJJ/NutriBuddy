@@ -114,9 +114,21 @@ export async function loadRetrievalEvidence(input: {
   readonly limit?: number;
 }): Promise<RetrievalEvidence> {
   const result = await input.retriever.retrieve(input.query, { limit: input.limit });
+  const rerankMeta: Partial<TurnRetrieval> = {
+    ...(result.rerankEnabled !== undefined ? { rerankEnabled: result.rerankEnabled } : {}),
+    ...(result.rerankFallback !== undefined ? { rerankFallback: result.rerankFallback } : {}),
+    ...(result.candidateCount !== undefined ? { candidateCount: result.candidateCount } : {}),
+    ...(result.latencyMs !== undefined ? { latencyMs: result.latencyMs } : {}),
+    ...(result.rerankModel !== undefined ? { rerankModel: result.rerankModel } : {}),
+    ...(result.rerankFallbackReason !== undefined
+      ? { rerankFallbackReason: result.rerankFallbackReason }
+      : {}),
+  };
+
   const provenance: TurnRetrieval = {
     sourceVersion: input.sourceVersion,
     hits: [],
+    ...rerankMeta,
     ...(result.degraded ? { degraded: result.degraded satisfies RetrievalDegradation } : {}),
   };
 

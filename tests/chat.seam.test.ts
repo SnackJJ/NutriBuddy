@@ -100,5 +100,36 @@ describe("the chat seam forwards every evidence port", () => {
     expect(assembly.ports.evidenceText).toBeUndefined();
     expect(assembly.ports.evidenceSet).toBeUndefined();
     expect(assembly.ports.retrievalProvenance).toBeUndefined();
+    expect(assembly.ports.proceduralMemory).toBeUndefined();
+    expect(assembly.ports.proceduralMeta).toBeUndefined();
+  });
+
+  it("forwards procedural memory text, trace metadata, and store when provided", () => {
+    const proceduralMeta = {
+      policyId: "policy-muscle-gain",
+      policyVersion: "1.0.0",
+      policyHash: "abc123def456",
+      goalType: "muscle_gain",
+      styleSource: "preset" as const,
+      routines: [
+        {
+          id: "r1",
+          slug: "training_day_protein",
+          name: "训练日蛋白核对",
+          version: 1,
+          triggerScene: "训练日触发",
+        },
+      ],
+    };
+    const assembly = assembleChatTurnPorts({
+      kind: "utterance",
+      adapter,
+      tracer: new Tracer(),
+      proceduralMemory: "Communication Policy: policy-muscle-gain@1.0.0",
+      proceduralMeta,
+    });
+    if (!assembly.ok) throw new Error(`assembly failed: ${assembly.reason}`);
+    expect(assembly.ports.proceduralMemory).toContain("policy-muscle-gain@1.0.0");
+    expect(assembly.ports.proceduralMeta).toEqual(proceduralMeta);
   });
 });

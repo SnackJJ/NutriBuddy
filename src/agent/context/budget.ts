@@ -7,6 +7,7 @@
 export interface ContextBudget {
   readonly stablePrefix: number;
   readonly coreMemory: number;
+  readonly proceduralMemory?: number;
   readonly recalledMemory: number;
   readonly todayState: number;
   readonly conversation: number;
@@ -18,6 +19,7 @@ export interface ContextBudget {
 export const DEFAULT_CONTEXT_BUDGET: ContextBudget = {
   stablePrefix: 12288,
   coreMemory: 1024,
+  proceduralMemory: 1024,
   recalledMemory: 1536,
   todayState: 1024,
   conversation: 6144,
@@ -28,6 +30,7 @@ export const DEFAULT_CONTEXT_BUDGET: ContextBudget = {
 export const CONTEXT_SECTION_NAMES = [
   "stablePrefix",
   "coreMemory",
+  "proceduralMemory",
   "recalledMemory",
   "todayState",
   "conversation",

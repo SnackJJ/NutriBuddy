@@ -634,6 +634,55 @@ begin
     raise exception '0021: memories_status_guard does not name the legal statuses';
   end if;
 
+  -- 0022: procedural memory tables, RLS, proposal guards, and invoker-rights RPCs.
+  select string_agg(t.tbl, ', ') into missing
+    from (values ('procedural_proposals'), ('procedural_routines'), ('procedural_style_preferences')) as t(tbl)
+   where not exists (
+     select 1 from pg_tables
+      where schemaname = 'public' and tablename = t.tbl
+   );
+  if missing is not null then
+    raise exception '0022 did not create table(s): %', missing;
+  end if;
+
+  if exists (
+    select 1 from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname in ('procedural_proposals', 'procedural_routines', 'procedural_style_preferences')
+      and not c.relrowsecurity
+  ) then
+    raise exception '0022: procedural memory table missing row level security';
+  end if;
+
+  if has_table_privilege('anon', 'public.procedural_proposals', 'select, insert, update, delete')
+     or has_table_privilege('anon', 'public.procedural_routines', 'select, insert, update, delete')
+     or has_table_privilege('anon', 'public.procedural_style_preferences', 'select, insert, update, delete')
+     or has_table_privilege('authenticated', 'public.procedural_proposals', 'delete')
+     or has_table_privilege('authenticated', 'public.procedural_routines', 'delete')
+     or has_table_privilege('authenticated', 'public.procedural_style_preferences', 'delete')
+  then
+    raise exception '0022: procedural memory grants violate least privilege';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in ('commit_procedural_proposal', 'void_procedural_proposal')
+      and p.prosecdef
+  ) then
+    raise exception '0022: procedural RPCs must stay security invoker';
+  end if;
+
+  if not has_function_privilege('authenticated', 'public.commit_procedural_proposal(text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.void_procedural_proposal(text)', 'execute')
+     or has_function_privilege('anon', 'public.commit_procedural_proposal(text)', 'execute')
+     or has_function_privilege('anon', 'public.void_procedural_proposal(text)', 'execute')
+  then
+    raise exception '0022: procedural RPC execute rights are wrong';
+  end if;
+
   -- The local stack's own version is the premise of everything above, and it is
   -- the one part of "local replay ≈ production" that config.toml states.
   if current_setting('server_version_num')::int / 10000

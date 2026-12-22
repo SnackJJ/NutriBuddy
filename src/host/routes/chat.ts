@@ -31,6 +31,10 @@ import { CURATOR_TURN_WINDOW } from "@/agent/memory/types";
 import { prepareMemoryContext } from "@/agent/memory/prepare";
 import { createMemoryHandlers, MEMORY_TOOL_SCHEMAS } from "@/agent/memory/tools";
 import type { CuratorTurn } from "@/agent/memory/curator";
+import { prepareProceduralContext } from "@/agent/procedural/policy";
+import { createProceduralHandlers, PROCEDURAL_TOOL_SCHEMAS } from "@/agent/procedural/tools";
+import type { TurnProceduralMeta } from "@/agent/procedural/types";
+import type { UserProfile } from "@/lib/memoryStore";
 import { CHAT_TOOL_SCHEMAS } from "../chatTools";
 import type { HostPorts } from "../ports";
 import { createArtifactStore } from "@/agent/orchestration/artifacts";
@@ -304,6 +308,7 @@ export async function chat(
   let tools: ReadonlyMap<string, ToolHandler> | undefined;
   let queryRunner: Awaited<ReturnType<typeof scoped.createQueryRunner>> | undefined;
   const memoryStore = scoped.layeredMemory;
+  const proceduralStore = scoped.proceduralStore;
   if (turnInput.tag === "utterance") {
     queryRunner = await scoped.createQueryRunner(ports.catalog);
 
@@ -314,9 +319,14 @@ export async function chat(
       ports.catalog,
       ports.queryCatalog,
     );
-    tools = memoryStore
-      ? new Map([...baseTools, ...createMemoryHandlers(memoryStore, turnId)])
-      : baseTools;
+    const merged = new Map(baseTools);
+    if (memoryStore) {
+      for (const [k, v] of createMemoryHandlers(memoryStore, turnId)) merged.set(k, v);
+    }
+    if (proceduralStore) {
+      for (const [k, v] of createProceduralHandlers(proceduralStore)) merged.set(k, v);
+    }
+    tools = merged;
   }
 
   let userContext: UserContext | undefined;
@@ -359,30 +369,56 @@ export async function chat(
       : NO_RETRIEVAL;
 
   let coreMemory: string | undefined;
+  let proceduralMemory: string | undefined;
   let recalledMemory: string | undefined;
   let memoryIds: readonly string[] | undefined;
-  if (turnInput.tag === "utterance" && memoryStore) {
+  let proceduralMeta: TurnProceduralMeta | undefined;
+  let profile: UserProfile | null = null;
+  if (turnInput.tag === "utterance") {
     try {
-      const profile = await scoped.readProfile(sessionUserId);
-      const profileLine = profile
-        ? [
-            profile.goalType ? `goal ${profile.goalType}` : "",
-            profile.kcalTarget != null ? `kcal target ${profile.kcalTarget}` : "",
-            profile.allergies.length > 0 ? `allergies ${profile.allergies.join(", ")}` : "",
-          ]
-            .filter((part) => part.length > 0)
-            .join("; ")
-        : undefined;
-      const prepared = await prepareMemoryContext({
-        store: memoryStore,
-        query: turnInput.content,
-        profileLine,
-      });
-      coreMemory = prepared.coreMemory;
-      recalledMemory = prepared.recalledMemory;
-      memoryIds = prepared.memoryIds;
+      profile = await scoped.readProfile(sessionUserId);
     } catch (error) {
-      console.error("[chat] memory recall failed", error);
+      console.error("[chat] profile read failed", error);
+    }
+
+    if (memoryStore) {
+      try {
+        const profileLine = profile
+          ? [
+              profile.goalType ? `goal ${profile.goalType}` : "",
+              profile.kcalTarget != null ? `kcal target ${profile.kcalTarget}` : "",
+              profile.allergies.length > 0 ? `allergies ${profile.allergies.join(", ")}` : "",
+            ]
+              .filter((part) => part.length > 0)
+              .join("; ")
+          : undefined;
+        const prepared = await prepareMemoryContext({
+          store: memoryStore,
+          query: turnInput.content,
+          profileLine,
+        });
+        coreMemory = prepared.coreMemory;
+        recalledMemory = prepared.recalledMemory;
+        memoryIds = prepared.memoryIds;
+      } catch (error) {
+        console.error("[chat] memory recall failed", error);
+      }
+    }
+
+    if (profile || proceduralStore) {
+      try {
+        const procedural = await prepareProceduralContext({
+          profile,
+          store: proceduralStore,
+          utterance: turnInput.content,
+        });
+        if (procedural) {
+          proceduralMemory = procedural.text;
+          proceduralMeta = procedural.meta;
+        }
+      } catch (error) {
+        console.error("[chat] procedural memory load failed", error);
+      }
     }
   }
 
@@ -449,6 +485,7 @@ export async function chat(
       ? [
           ...CHAT_TOOL_SCHEMAS,
           ...(memoryStore && turnInput.tag === "utterance" ? MEMORY_TOOL_SCHEMAS : []),
+          ...(proceduralStore && turnInput.tag === "utterance" ? PROCEDURAL_TOOL_SCHEMAS : []),
         ]
       : undefined,
     ...(orchestrator
@@ -463,9 +500,12 @@ export async function chat(
         }
       : {}),
     coreMemory,
+    proceduralMemory,
     recalledMemory,
     memoryIds,
+    proceduralMeta,
     layeredMemory: memoryStore,
+    proceduralStore,
     userContext,
     interactionStore,
     evidenceText: loaded?.evidence.text,

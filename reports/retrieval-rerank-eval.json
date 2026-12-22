@@ -1,0 +1,1651 @@
+{
+  "generatedAt": "2026-11-19T20:11:16.881Z",
+  "corpusChunkCount": 707,
+  "candidates": 20,
+  "k": 5,
+  "baseline": {
+    "armName": "Coarse Dual-Path (Vector + FTS RRF)",
+    "rerankEnabled": false,
+    "k": 5,
+    "totalCases": 30,
+    "recallAtK": 0.9667,
+    "hitRateAtK": 1,
+    "mrrAtK": 1,
+    "avgLatencyMs": 9.75,
+    "fallbackCount": 0,
+    "byCategory": {
+      "nutrient_lookup": {
+        "total": 10,
+        "recallAtK": 1,
+        "hitRateAtK": 1,
+        "mrrAtK": 1,
+        "avgLatencyMs": 10.64
+      },
+      "restriction_interaction": {
+        "total": 10,
+        "recallAtK": 0.95,
+        "hitRateAtK": 1,
+        "mrrAtK": 1,
+        "avgLatencyMs": 8.94
+      },
+      "dietary_guideline": {
+        "total": 10,
+        "recallAtK": 0.95,
+        "hitRateAtK": 1,
+        "mrrAtK": 1,
+        "avgLatencyMs": 9.67
+      }
+    }
+  },
+  "reranked": {
+    "armName": "Coarse + Rerank (onnx)",
+    "rerankEnabled": true,
+    "rerankModel": "Xenova/ms-marco-MiniLM-L-6-v2",
+    "k": 5,
+    "totalCases": 30,
+    "recallAtK": 0.9667,
+    "hitRateAtK": 1,
+    "mrrAtK": 0.9833,
+    "avgLatencyMs": 5087.38,
+    "fallbackCount": 0,
+    "byCategory": {
+      "nutrient_lookup": {
+        "total": 10,
+        "recallAtK": 1,
+        "hitRateAtK": 1,
+        "mrrAtK": 1,
+        "avgLatencyMs": 5193.13
+      },
+      "restriction_interaction": {
+        "total": 10,
+        "recallAtK": 1,
+        "hitRateAtK": 1,
+        "mrrAtK": 0.95,
+        "avgLatencyMs": 4845.36
+      },
+      "dietary_guideline": {
+        "total": 10,
+        "recallAtK": 0.9,
+        "hitRateAtK": 1,
+        "mrrAtK": 1,
+        "avgLatencyMs": 5223.65
+      }
+    }
+  },
+  "delta": {
+    "recallAtKDelta": 0,
+    "hitRateAtKDelta": 0,
+    "mrrAtKDelta": -0.0167,
+    "avgLatencyMsDelta": 5077.63
+  },
+  "caseComparisons": [
+    {
+      "id": "re01",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re02",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re03",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re04",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re05",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re06",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re07",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re08",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re09",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re10",
+      "category": "nutrient_lookup",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re11",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 2,
+      "rankChange": -1,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re12",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re13",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re14",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re15",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re16",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 0.5,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re17",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re18",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re19",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re20",
+      "category": "restriction_interaction",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re21",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re22",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re23",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re24",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re25",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 0.5,
+      "rerankedRecallAtK": 0.5
+    },
+    {
+      "id": "re26",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re27",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re28",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re29",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 1
+    },
+    {
+      "id": "re30",
+      "category": "dietary_guideline",
+      "baselineRank": 1,
+      "rerankedRank": 1,
+      "rankChange": 0,
+      "baselineRecallAtK": 1,
+      "rerankedRecallAtK": 0.5
+    }
+  ],
+  "baselineCases": [
+    {
+      "id": "re01",
+      "category": "nutrient_lookup",
+      "query": "What plant foods and seeds provide dietary magnesium, and does dietary fiber track with magnesium content?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-sources-of-magnesium-food"
+      ],
+      "returnedSectionIds": [
+        "ods-magnesium#magnesium-sources-of-magnesium-food",
+        "ods-magnesium#magnesium-magnesium-and-healthful-diets",
+        "ods-magnesium#magnesium-magnesium-and-health-hypertension-and-cardiovascul",
+        "ods-magnesium#magnesium-magnesium-and-health-osteoporosis",
+        "ods-magnesium#magnesium-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 20.08689400000003,
+      "rerankFallback": false
+    },
+    {
+      "id": "re02",
+      "category": "nutrient_lookup",
+      "query": "How well is nonheme iron from beans and spinach absorbed compared with heme iron from seafood and meat?",
+      "expectedSectionIds": [
+        "ods-iron#iron-sources-of-iron-food"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-sources-of-iron-food",
+        "ods-iron#iron-recommended-intakes",
+        "ods-iron#iron-introduction",
+        "ods-iron#iron-sources-of-iron-dietary-supplements",
+        "ods-iron#iron-iron-and-healthful-diets"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 10.175335999999334,
+      "rerankFallback": false
+    },
+    {
+      "id": "re03",
+      "category": "nutrient_lookup",
+      "query": "Which lactose-free or fortified foods provide bioavailable calcium for dairy avoiders, and why is spinach low bioavailability?",
+      "expectedSectionIds": [
+        "ods-calcium#calcium-sources-of-calcium-food",
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who"
+      ],
+      "returnedSectionIds": [
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who",
+        "ods-calcium#calcium-sources-of-calcium-food",
+        "ods-calcium#calcium-calcium-and-healthful-diets",
+        "ods-calcium#calcium-sources-of-calcium-dietary-supplements",
+        "ods-calcium#calcium-calcium-and-health-weight-management"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 10.409378999999717,
+      "rerankFallback": false
+    },
+    {
+      "id": "re04",
+      "category": "nutrient_lookup",
+      "query": "Where can people who avoid meat get bioavailable vitamin B12 from fortified yeast or cereals?",
+      "expectedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-sources-of-vitamin-b12-food",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-vegetar"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-vegetar",
+        "ods-vitamin-b12#vitamin-b12-sources-of-vitamin-b12-food",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-healthful-diets",
+        "ods-vitamin-k#vitamin-k-sources-of-vitamin-k-food",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-infants"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.102695999999924,
+      "rerankFallback": false
+    },
+    {
+      "id": "re05",
+      "category": "nutrient_lookup",
+      "query": "Why does soaking beans and eating fermented foods help vegans absorb more zinc despite phytates?",
+      "expectedSectionIds": [
+        "ods-zinc#zinc-sources-of-zinc-food",
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-vegetarians-especiall"
+      ],
+      "returnedSectionIds": [
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-vegetarians-especiall",
+        "ods-zinc#zinc-sources-of-zinc-food",
+        "ods-zinc#zinc-sources-of-zinc-dietary-supplements",
+        "ods-zinc#zinc-zinc-and-health-hiv-in-children-and-adults",
+        "ods-zinc#zinc-zinc-and-healthful-diets"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.944150000000263,
+      "rerankFallback": false
+    },
+    {
+      "id": "re06",
+      "category": "nutrient_lookup",
+      "query": "What natural food sources supply omega-3 ALA, EPA, and DHA, and which seafood has the most?",
+      "expectedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-sources-of-omega-3s-food"
+      ],
+      "returnedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-sources-of-omega-3s-food",
+        "ods-omega-3#omega-3-fatty-acids-sources-of-omega-3s-dietary-supplements",
+        "ods-omega-3#omega-3-fatty-acids-introduction",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-health",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-health-cardiovascular-disea-7"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.737853000000541,
+      "rerankFallback": false
+    },
+    {
+      "id": "re07",
+      "category": "nutrient_lookup",
+      "query": "Which fruits and vegetables are high in vitamin C, and does heat or cooking destroy ascorbic acid?",
+      "expectedSectionIds": [
+        "ods-vitamin-c#vitamin-c-sources-of-vitamin-c-food"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-c#vitamin-c-sources-of-vitamin-c-food",
+        "ods-vitamin-c#vitamin-c-vitamin-c-and-health-cardiovascular-disease",
+        "ods-vitamin-c#vitamin-c-health-risks-from-excessive-vitamin-c",
+        "ods-vitamin-c#vitamin-c-groups-at-risk-of-vitamin-c-inadequacy-individuals",
+        "ods-vitamin-c#vitamin-c-vitamin-c-and-health-cancer-prevention"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.973095000000285,
+      "rerankFallback": false
+    },
+    {
+      "id": "re08",
+      "category": "nutrient_lookup",
+      "query": "Besides fortified milk and cereals, which fatty fish and mushrooms naturally supply vitamin D?",
+      "expectedSectionIds": [
+        "ods-vitamin-d#vitamin-d-sources-of-vitamin-d-food"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-d#vitamin-d-sources-of-vitamin-d-food",
+        "ods-vitamin-d#vitamin-d-vitamin-d-and-healthful-diets",
+        "ods-vitamin-d#vitamin-d-sources-of-vitamin-d-dietary-supplements",
+        "ods-vitamin-d#vitamin-d-vitamin-d-deficiency",
+        "ods-vitamin-d#vitamin-d-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 10.010428999999931,
+      "rerankFallback": false
+    },
+    {
+      "id": "re09",
+      "category": "nutrient_lookup",
+      "query": "Which fruits, vegetables, and whole grains are rich in potassium, and how does potassium chloride salt substitute differ?",
+      "expectedSectionIds": [
+        "ods-potassium#potassium-sources-of-potassium-food"
+      ],
+      "returnedSectionIds": [
+        "ods-potassium#potassium-sources-of-potassium-food",
+        "ods-potassium#potassium-sources-of-potassium-salt-substitutes",
+        "ods-potassium#potassium-potassium-and-healthful-diets",
+        "ods-potassium#potassium-potassium-and-health-bone-health",
+        "ods-potassium#potassium-sources-of-potassium-dietary-supplements"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.897939999999835,
+      "rerankFallback": false
+    },
+    {
+      "id": "re10",
+      "category": "nutrient_lookup",
+      "query": "Why does specialty sea salt or Himalayan salt contain very little iodine compared with iodized table salt or seaweed?",
+      "expectedSectionIds": [
+        "ods-iodine#iodine-sources-of-iodine-food",
+        "ods-iodine#iodine-sources-of-iodine-iodized-salt"
+      ],
+      "returnedSectionIds": [
+        "ods-iodine#iodine-sources-of-iodine-iodized-salt",
+        "ods-iodine#iodine-iodine-and-health-low-iodine-diets-for-radioactive-io",
+        "ods-iodine#iodine-sources-of-iodine-food",
+        "ods-iodine#iodine-sources-of-iodine-dietary-supplements",
+        "ods-iodine#iodine-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 10.069994000000406,
+      "rerankFallback": false
+    },
+    {
+      "id": "re11",
+      "category": "restriction_interaction",
+      "query": "Can high potassium diets or salt substitutes trigger dangerous hyperkalemia when taking ACE inhibitors or ARBs?",
+      "expectedSectionIds": [
+        "ods-potassium#potassium-interactions-with-medications-angiotensin-converti",
+        "ods-potassium#potassium-health-risks-from-excessive-potassium-dietary-pota"
+      ],
+      "returnedSectionIds": [
+        "ods-potassium#potassium-interactions-with-medications-angiotensin-converti",
+        "ods-potassium#potassium-health-risks-from-excessive-potassium-dietary-pota",
+        "ods-potassium#potassium-potassium-and-health-bone-health",
+        "ods-potassium#potassium-health-risks-from-excessive-potassium-potassium-fr",
+        "ods-potassium#potassium-sources-of-potassium-food"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.397082999999839,
+      "rerankFallback": false
+    },
+    {
+      "id": "re12",
+      "category": "restriction_interaction",
+      "query": "Why must patients prescribed warfarin (Coumadin) keep their daily intake of vitamin K from leafy greens consistent?",
+      "expectedSectionIds": [
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-warfarin-coumadin-an"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-warfarin-coumadin-an",
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-orlistat",
+        "ods-vitamin-k#vitamin-k-vitamin-k-and-health-coronary-heart-disease",
+        "ods-vitamin-k#vitamin-k-introduction",
+        "ods-vitamin-k#vitamin-k-vitamin-k-deficiency"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 11.023274000000129,
+      "rerankFallback": false
+    },
+    {
+      "id": "re13",
+      "category": "restriction_interaction",
+      "query": "Can taking iron supplements at the same time as levothyroxine weaken hypothyroidism medication efficacy?",
+      "expectedSectionIds": [
+        "ods-iron#iron-interactions-with-medications-levothyroxine"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-interactions-with-medications-levothyroxine",
+        "ods-iron#iron-interactions-with-medications-levodopa",
+        "ods-calcium#calcium-interactions-with-medications-levothyroxine",
+        "ods-iron#iron-sources-of-iron-dietary-supplements",
+        "ods-iron#iron-iron-and-health-anemia-of-chronic-disease"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.345153999999638,
+      "rerankFallback": false
+    },
+    {
+      "id": "re14",
+      "category": "restriction_interaction",
+      "query": "Why should calcium supplements be spaced several hours apart from levothyroxine or ciprofloxacin quinolone antibiotics?",
+      "expectedSectionIds": [
+        "ods-calcium#calcium-interactions-with-medications-levothyroxine",
+        "ods-calcium#calcium-interactions-with-medications-quinolone-antibiotics"
+      ],
+      "returnedSectionIds": [
+        "ods-calcium#calcium-interactions-with-medications-quinolone-antibiotics",
+        "ods-calcium#calcium-interactions-with-medications-levothyroxine",
+        "ods-magnesium#magnesium-interactions-with-medications-antibiotics",
+        "ods-zinc#zinc-interactions-with-medications-antibiotics",
+        "ods-iron#iron-interactions-with-medications-levothyroxine"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.104119999999966,
+      "rerankFallback": false
+    },
+    {
+      "id": "re15",
+      "category": "restriction_interaction",
+      "query": "How does metformin therapy for diabetes affect vitamin B12 absorption and blood B12 concentrations?",
+      "expectedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-metformin"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-metformin",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency",
+        "ods-vitamin-b12#vitamin-b12-sources-of-vitamin-b12-prescription-medications",
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications",
+        "ods-vitamin-b12#vitamin-b12-sources-of-vitamin-b12-dietary-supplements"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 7.758659999999509,
+      "rerankFallback": false
+    },
+    {
+      "id": "re16",
+      "category": "restriction_interaction",
+      "query": "Can prolonged use of proton pump inhibitor acid reducers cause hypomagnesemia or lower vitamin B12 status?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-proton-pump-inhibito",
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-gastric-acid-inhib"
+      ],
+      "returnedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-proton-pump-inhibito",
+        "ods-vitamin-b12#vitamin-b12-introduction",
+        "ods-folate#folate-folate-and-health-cardiovascular-disease-and-stroke",
+        "ods-iron#iron-interactions-with-medications-proton-pump-inhibitors",
+        "ods-folate#folate-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 0.5,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.115109000000302,
+      "rerankFallback": false
+    },
+    {
+      "id": "re17",
+      "category": "restriction_interaction",
+      "query": "Does folic acid supplementation interfere with methotrexate cancer chemotherapy versus low-dose arthritis regimens?",
+      "expectedSectionIds": [
+        "ods-folate#folate-interactions-with-medications-methotrexate"
+      ],
+      "returnedSectionIds": [
+        "ods-folate#folate-interactions-with-medications-methotrexate",
+        "ods-folate#folate-folate-and-health-cancer",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-health-cancer",
+        "ods-folate#folate-sources-of-folate-dietary-supplements",
+        "ods-vitamin-c#vitamin-c-interactions-with-medications-chemotherapy-and-rad"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.037760000000162,
+      "rerankFallback": false
+    },
+    {
+      "id": "re18",
+      "category": "restriction_interaction",
+      "query": "Why can chronically taking 50 mg or more of supplemental zinc or excess denture cream induce copper deficiency?",
+      "expectedSectionIds": [
+        "ods-zinc#zinc-health-risks-from-excessive-zinc",
+        "ods-zinc#zinc-sources-of-zinc-other-sources"
+      ],
+      "returnedSectionIds": [
+        "ods-zinc#zinc-health-risks-from-excessive-zinc",
+        "ods-zinc#zinc-sources-of-zinc-dietary-supplements",
+        "ods-zinc#zinc-sources-of-zinc-other-sources",
+        "ods-zinc#zinc-zinc-and-health-age-related-macular-degeneration",
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-people-with-alcohol-u"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.958919000000606,
+      "rerankFallback": false
+    },
+    {
+      "id": "re19",
+      "category": "restriction_interaction",
+      "query": "Can high-dose omega-3 supplements interact with warfarin anticoagulants and prolong bleeding time?",
+      "expectedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-interactions-with-medications-warfarin-c"
+      ],
+      "returnedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-interactions-with-medications-warfarin-c",
+        "ods-omega-3#omega-3-fatty-acids-safety-of-omega-3s",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-health-cardiovascular-disea-4",
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-warfarin-coumadin-an",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-health-cardiovascular-disea-5"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.614963999999418,
+      "rerankFallback": false
+    },
+    {
+      "id": "re20",
+      "category": "restriction_interaction",
+      "query": "How many hours apart should magnesium supplements be taken from oral bisphosphonates like alendronate or doxycycline antibiotics?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-bisphosphonates",
+        "ods-magnesium#magnesium-interactions-with-medications-antibiotics"
+      ],
+      "returnedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-antibiotics",
+        "ods-magnesium#magnesium-interactions-with-medications-bisphosphonates",
+        "ods-calcium#calcium-interactions-with-medications-quinolone-antibiotics",
+        "ods-magnesium#magnesium-magnesium-and-health-osteoporosis",
+        "ods-magnesium#magnesium-magnesium-and-health-type-2-diabetes"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.053831000000173,
+      "rerankFallback": false
+    },
+    {
+      "id": "re21",
+      "category": "dietary_guideline",
+      "query": "What daily folic acid supplement dose is recommended before and in early pregnancy to reduce neural tube defects?",
+      "expectedSectionIds": [
+        "ods-folate#folate-folate-and-health-neural-tube-defects",
+        "ods-folate#folate-groups-at-risk-of-folate-inadequacy-women-of-childbea"
+      ],
+      "returnedSectionIds": [
+        "ods-folate#folate-folate-and-health-neural-tube-defects",
+        "ods-folate#folate-groups-at-risk-of-folate-inadequacy-pregnant-women",
+        "ods-folate#folate-groups-at-risk-of-folate-inadequacy-women-of-childbea",
+        "ods-folate#folate-folate-and-health-preterm-birth-congenital-heart-defe",
+        "ods-folate#folate-health-risks-from-excessive-folate"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 11.410283000000163,
+      "rerankFallback": false
+    },
+    {
+      "id": "re22",
+      "category": "dietary_guideline",
+      "query": "Why is the recommended iron RDA 1.8 times higher for vegetarians than for nonvegetarians who eat meat?",
+      "expectedSectionIds": [
+        "ods-iron#iron-recommended-intakes"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-recommended-intakes",
+        "ods-iron#iron-sources-of-iron-food",
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-vegetarians-especiall",
+        "ods-iron#iron-sources-of-iron-dietary-supplements",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-vegetar"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.731939999999668,
+      "rerankFallback": false
+    },
+    {
+      "id": "re23",
+      "category": "dietary_guideline",
+      "query": "What daily iodine supplement amount do pediatric and thyroid guidelines advise for pregnant or lactating women?",
+      "expectedSectionIds": [
+        "ods-iodine#iodine-iodine-and-health-fetal-and-infant-development",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-pregnant-women"
+      ],
+      "returnedSectionIds": [
+        "ods-iodine#iodine-iodine-and-health-fetal-and-infant-development",
+        "ods-iron#iron-sources-of-iron-dietary-supplements",
+        "ods-iodine#iodine-recommended-intakes",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-pregnant-women",
+        "ods-iodine#iodine-iodine-and-health-fibrocystic-breast-disease"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 12.903833999999733,
+      "rerankFallback": false
+    },
+    {
+      "id": "re24",
+      "category": "dietary_guideline",
+      "query": "Why do dietary guidelines and obstetric groups recommend prenatal iron screening and supplementation during pregnancy?",
+      "expectedSectionIds": [
+        "ods-iron#iron-iron-and-health-iron-deficiency-anemia-in-pregnant-wome",
+        "ods-iron#iron-groups-at-risk-of-iron-inadequacy-pregnant-women"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-iron-and-health-iron-deficiency-anemia-in-pregnant-wome",
+        "ods-iron#iron-iron-and-healthful-diets",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-healthful-diets",
+        "ods-iron#iron-iron-and-health-iron-deficiency-anemia-in-infants-and-t",
+        "ods-iron#iron-groups-at-risk-of-iron-inadequacy-pregnant-women"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.335054000000127,
+      "rerankFallback": false
+    },
+    {
+      "id": "re25",
+      "category": "dietary_guideline",
+      "query": "Why does the calcium RDA increase to 1,200 mg after age 50 for postmenopausal women, and what nondairy options exist?",
+      "expectedSectionIds": [
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-postmenopausal-",
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who"
+      ],
+      "returnedSectionIds": [
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-postmenopausal-",
+        "ods-calcium#calcium-calcium-and-health-bone-health-in-older-adults-bone-",
+        "ods-calcium#calcium-calcium-and-health-cardiovascular-disease",
+        "ods-calcium#calcium-calcium-and-health-bone-health-in-older-adults",
+        "ods-calcium#calcium-calcium-and-health-bone-health-in-older-adults-fract"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 0.5,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 6.935311000000183,
+      "rerankFallback": false
+    },
+    {
+      "id": "re26",
+      "category": "dietary_guideline",
+      "query": "Why are vegans who avoid dairy, eggs, and seafood at risk of iodine inadequacy, especially if eating goitrogenic foods?",
+      "expectedSectionIds": [
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-vegans-and-people",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-people-with-margi"
+      ],
+      "returnedSectionIds": [
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-vegans-and-people",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-people-with-margi",
+        "ods-iodine#iodine-iodine-and-health-low-iodine-diets-for-radioactive-io",
+        "ods-iodine#iodine-iodine-and-healthful-diets",
+        "ods-iodine#iodine-sources-of-iodine-food"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.587922000000617,
+      "rerankFallback": false
+    },
+    {
+      "id": "re27",
+      "category": "dietary_guideline",
+      "query": "Can excess folic acid mask the anemia signs of vitamin B12 deficiency while neurological nerve damage progresses?",
+      "expectedSectionIds": [
+        "ods-folate#folate-health-risks-from-excessive-folate",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency"
+      ],
+      "returnedSectionIds": [
+        "ods-folate#folate-health-risks-from-excessive-folate",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-health-dementia-and-cognitive-fu",
+        "ods-folate#folate-folate-deficiency",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-health-cardiovascular-disease-an"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.043863000000783,
+      "rerankFallback": false
+    },
+    {
+      "id": "re28",
+      "category": "dietary_guideline",
+      "query": "What prophylactic vitamin K dose does the American Academy of Pediatrics recommend at birth to prevent VKDB bleeding in newborns?",
+      "expectedSectionIds": [
+        "ods-vitamin-k#vitamin-k-groups-at-risk-of-vitamin-k-inadequacy-newborns-no"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-k#vitamin-k-groups-at-risk-of-vitamin-k-inadequacy-newborns-no",
+        "ods-vitamin-k#vitamin-k-vitamin-k-deficiency",
+        "ods-vitamin-k#vitamin-k-recommended-intakes",
+        "ods-vitamin-k#vitamin-k-vitamin-k-and-health-osteoporosis",
+        "ods-vitamin-d#vitamin-d-groups-at-risk-of-vitamin-d-inadequacy-breastfed-i"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 10.931397999999717,
+      "rerankFallback": false
+    },
+    {
+      "id": "re29",
+      "category": "dietary_guideline",
+      "query": "What food groups make up a healthy eating pattern in the 2020-2025 Dietary Guidelines for obtaining magnesium and potassium?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-magnesium-and-healthful-diets",
+        "ods-potassium#potassium-potassium-and-healthful-diets"
+      ],
+      "returnedSectionIds": [
+        "ods-potassium#potassium-potassium-and-healthful-diets",
+        "ods-magnesium#magnesium-magnesium-and-healthful-diets",
+        "ods-vitamin-k#vitamin-k-vitamin-k-and-healthful-diets",
+        "ods-calcium#calcium-calcium-and-healthful-diets",
+        "ods-zinc#zinc-zinc-and-healthful-diets"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 9.500745000000279,
+      "rerankFallback": false
+    },
+    {
+      "id": "re30",
+      "category": "dietary_guideline",
+      "query": "Why do older adults with atrophic gastritis absorb crystalline vitamin B12 in supplements better than food-bound B12?",
+      "expectedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-older-a",
+        "ods-vitamin-b12#vitamin-b12-introduction"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-older-a",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-individ-2",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-individ-3",
+        "ods-vitamin-b12#vitamin-b12-introduction",
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-gastric-acid-inhib"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 8.323150999999598,
+      "rerankFallback": false
+    }
+  ],
+  "rerankedCases": [
+    {
+      "id": "re01",
+      "category": "nutrient_lookup",
+      "query": "What plant foods and seeds provide dietary magnesium, and does dietary fiber track with magnesium content?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-sources-of-magnesium-food"
+      ],
+      "returnedSectionIds": [
+        "ods-magnesium#magnesium-sources-of-magnesium-food",
+        "ods-magnesium#magnesium-magnesium-and-healthful-diets",
+        "ods-magnesium#magnesium-magnesium-and-health-hypertension-and-cardiovascul",
+        "ods-magnesium#magnesium-sources-of-magnesium-dietary-supplements",
+        "ods-magnesium#magnesium-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5342.315871000001,
+      "rerankFallback": false
+    },
+    {
+      "id": "re02",
+      "category": "nutrient_lookup",
+      "query": "How well is nonheme iron from beans and spinach absorbed compared with heme iron from seafood and meat?",
+      "expectedSectionIds": [
+        "ods-iron#iron-sources-of-iron-food"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-sources-of-iron-food",
+        "ods-iron#iron-recommended-intakes",
+        "ods-iron#iron-introduction",
+        "ods-iron#iron-interactions-with-medications-proton-pump-inhibitors",
+        "ods-calcium#calcium-sources-of-calcium-food"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4924.684351,
+      "rerankFallback": false
+    },
+    {
+      "id": "re03",
+      "category": "nutrient_lookup",
+      "query": "Which lactose-free or fortified foods provide bioavailable calcium for dairy avoiders, and why is spinach low bioavailability?",
+      "expectedSectionIds": [
+        "ods-calcium#calcium-sources-of-calcium-food",
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who"
+      ],
+      "returnedSectionIds": [
+        "ods-calcium#calcium-sources-of-calcium-food",
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who",
+        "ods-vitamin-b12#vitamin-b12-sources-of-vitamin-b12-food",
+        "ods-iron#iron-sources-of-iron-food",
+        "ods-calcium#calcium-calcium-and-healthful-diets"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5366.015620000002,
+      "rerankFallback": false
+    },
+    {
+      "id": "re04",
+      "category": "nutrient_lookup",
+      "query": "Where can people who avoid meat get bioavailable vitamin B12 from fortified yeast or cereals?",
+      "expectedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-sources-of-vitamin-b12-food",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-vegetar"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-sources-of-vitamin-b12-food",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-vegetar",
+        "ods-iron#iron-sources-of-iron-food",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-healthful-diets",
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5287.422439000002,
+      "rerankFallback": false
+    },
+    {
+      "id": "re05",
+      "category": "nutrient_lookup",
+      "query": "Why does soaking beans and eating fermented foods help vegans absorb more zinc despite phytates?",
+      "expectedSectionIds": [
+        "ods-zinc#zinc-sources-of-zinc-food",
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-vegetarians-especiall"
+      ],
+      "returnedSectionIds": [
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-vegetarians-especiall",
+        "ods-zinc#zinc-sources-of-zinc-food",
+        "ods-iron#iron-sources-of-iron-food",
+        "ods-calcium#calcium-sources-of-calcium-food",
+        "ods-iron#iron-health-risks-from-excessive-iron"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5068.836964999999,
+      "rerankFallback": false
+    },
+    {
+      "id": "re06",
+      "category": "nutrient_lookup",
+      "query": "What natural food sources supply omega-3 ALA, EPA, and DHA, and which seafood has the most?",
+      "expectedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-sources-of-omega-3s-food"
+      ],
+      "returnedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-sources-of-omega-3s-food",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-health",
+        "ods-omega-3#omega-3-fatty-acids-sources-of-omega-3s-dietary-supplements",
+        "ods-omega-3#omega-3-fatty-acids-introduction",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-health-cardiovascular-disea-7"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5411.497674999999,
+      "rerankFallback": false
+    },
+    {
+      "id": "re07",
+      "category": "nutrient_lookup",
+      "query": "Which fruits and vegetables are high in vitamin C, and does heat or cooking destroy ascorbic acid?",
+      "expectedSectionIds": [
+        "ods-vitamin-c#vitamin-c-sources-of-vitamin-c-food"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-c#vitamin-c-sources-of-vitamin-c-food",
+        "ods-vitamin-c#vitamin-c-sources-of-vitamin-c-dietary-supplements",
+        "ods-vitamin-c#vitamin-c-vitamin-c-and-health-cancer-prevention",
+        "ods-vitamin-c#vitamin-c-vitamin-c-and-health-cardiovascular-disease",
+        "ods-vitamin-c#vitamin-c-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5396.990551999996,
+      "rerankFallback": false
+    },
+    {
+      "id": "re08",
+      "category": "nutrient_lookup",
+      "query": "Besides fortified milk and cereals, which fatty fish and mushrooms naturally supply vitamin D?",
+      "expectedSectionIds": [
+        "ods-vitamin-d#vitamin-d-sources-of-vitamin-d-food"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-d#vitamin-d-sources-of-vitamin-d-food",
+        "ods-vitamin-d#vitamin-d-vitamin-d-and-healthful-diets",
+        "ods-calcium#calcium-sources-of-calcium-food",
+        "ods-vitamin-d#vitamin-d-vitamin-d-deficiency",
+        "ods-vitamin-d#vitamin-d-groups-at-risk-of-vitamin-d-inadequacy"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5127.535078000001,
+      "rerankFallback": false
+    },
+    {
+      "id": "re09",
+      "category": "nutrient_lookup",
+      "query": "Which fruits, vegetables, and whole grains are rich in potassium, and how does potassium chloride salt substitute differ?",
+      "expectedSectionIds": [
+        "ods-potassium#potassium-sources-of-potassium-food"
+      ],
+      "returnedSectionIds": [
+        "ods-potassium#potassium-sources-of-potassium-food",
+        "ods-potassium#potassium-sources-of-potassium-salt-substitutes",
+        "ods-potassium#potassium-potassium-and-health-bone-health",
+        "ods-potassium#potassium-potassium-and-healthful-diets",
+        "ods-potassium#potassium-potassium-and-health-hypertension-and-stroke"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4700.032681000004,
+      "rerankFallback": false
+    },
+    {
+      "id": "re10",
+      "category": "nutrient_lookup",
+      "query": "Why does specialty sea salt or Himalayan salt contain very little iodine compared with iodized table salt or seaweed?",
+      "expectedSectionIds": [
+        "ods-iodine#iodine-sources-of-iodine-food",
+        "ods-iodine#iodine-sources-of-iodine-iodized-salt"
+      ],
+      "returnedSectionIds": [
+        "ods-iodine#iodine-sources-of-iodine-iodized-salt",
+        "ods-iodine#iodine-iodine-and-health-low-iodine-diets-for-radioactive-io",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-people-who-do-not",
+        "ods-iodine#iodine-sources-of-iodine-food",
+        "ods-iodine#iodine-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5306.011758000001,
+      "rerankFallback": false
+    },
+    {
+      "id": "re11",
+      "category": "restriction_interaction",
+      "query": "Can high potassium diets or salt substitutes trigger dangerous hyperkalemia when taking ACE inhibitors or ARBs?",
+      "expectedSectionIds": [
+        "ods-potassium#potassium-interactions-with-medications-angiotensin-converti",
+        "ods-potassium#potassium-health-risks-from-excessive-potassium-dietary-pota"
+      ],
+      "returnedSectionIds": [
+        "ods-potassium#potassium-health-risks-from-excessive-potassium-potassium-fr",
+        "ods-potassium#potassium-health-risks-from-excessive-potassium-dietary-pota",
+        "ods-potassium#potassium-interactions-with-medications-angiotensin-converti",
+        "ods-potassium#potassium-potassium-and-health-hypertension-and-stroke",
+        "ods-iodine#iodine-interactions-with-medications-angiotensin-converting-"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 2,
+      "reciprocalRank": 0.5,
+      "latencyMs": 4241.139150999996,
+      "rerankFallback": false
+    },
+    {
+      "id": "re12",
+      "category": "restriction_interaction",
+      "query": "Why must patients prescribed warfarin (Coumadin) keep their daily intake of vitamin K from leafy greens consistent?",
+      "expectedSectionIds": [
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-warfarin-coumadin-an"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-warfarin-coumadin-an",
+        "ods-vitamin-k#vitamin-k-introduction",
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-orlistat",
+        "ods-omega-3#omega-3-fatty-acids-interactions-with-medications-warfarin-c",
+        "ods-vitamin-k#vitamin-k-vitamin-k-and-health-osteoporosis"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5656.153829999996,
+      "rerankFallback": false
+    },
+    {
+      "id": "re13",
+      "category": "restriction_interaction",
+      "query": "Can taking iron supplements at the same time as levothyroxine weaken hypothyroidism medication efficacy?",
+      "expectedSectionIds": [
+        "ods-iron#iron-interactions-with-medications-levothyroxine"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-interactions-with-medications-levothyroxine",
+        "ods-calcium#calcium-interactions-with-medications-levothyroxine",
+        "ods-iron#iron-interactions-with-medications-levodopa",
+        "ods-iron#iron-health-risks-from-excessive-iron",
+        "ods-iodine#iodine-interactions-with-medications-antithyroid-medications"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4555.175470000002,
+      "rerankFallback": false
+    },
+    {
+      "id": "re14",
+      "category": "restriction_interaction",
+      "query": "Why should calcium supplements be spaced several hours apart from levothyroxine or ciprofloxacin quinolone antibiotics?",
+      "expectedSectionIds": [
+        "ods-calcium#calcium-interactions-with-medications-levothyroxine",
+        "ods-calcium#calcium-interactions-with-medications-quinolone-antibiotics"
+      ],
+      "returnedSectionIds": [
+        "ods-calcium#calcium-interactions-with-medications-quinolone-antibiotics",
+        "ods-magnesium#magnesium-interactions-with-medications-antibiotics",
+        "ods-calcium#calcium-interactions-with-medications-levothyroxine",
+        "ods-zinc#zinc-interactions-with-medications-antibiotics",
+        "ods-iron#iron-interactions-with-medications-levothyroxine"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4826.573130999997,
+      "rerankFallback": false
+    },
+    {
+      "id": "re15",
+      "category": "restriction_interaction",
+      "query": "How does metformin therapy for diabetes affect vitamin B12 absorption and blood B12 concentrations?",
+      "expectedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-metformin"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-metformin",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency",
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications",
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-gastric-acid-inhib",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-individ-2"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4773.740139999994,
+      "rerankFallback": false
+    },
+    {
+      "id": "re16",
+      "category": "restriction_interaction",
+      "query": "Can prolonged use of proton pump inhibitor acid reducers cause hypomagnesemia or lower vitamin B12 status?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-proton-pump-inhibito",
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-gastric-acid-inhib"
+      ],
+      "returnedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-proton-pump-inhibito",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency",
+        "ods-vitamin-b12#vitamin-b12-interactions-with-medications-gastric-acid-inhib",
+        "ods-iron#iron-interactions-with-medications-proton-pump-inhibitors",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-health-cardiovascular-disease-an"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4953.278152999992,
+      "rerankFallback": false
+    },
+    {
+      "id": "re17",
+      "category": "restriction_interaction",
+      "query": "Does folic acid supplementation interfere with methotrexate cancer chemotherapy versus low-dose arthritis regimens?",
+      "expectedSectionIds": [
+        "ods-folate#folate-interactions-with-medications-methotrexate"
+      ],
+      "returnedSectionIds": [
+        "ods-folate#folate-interactions-with-medications-methotrexate",
+        "ods-folate#folate-folate-and-health-cancer",
+        "ods-folate#folate-folate-and-health-depression",
+        "ods-folate#folate-folate-and-health-cardiovascular-disease-and-stroke",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-health-cancer"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5221.436848000012,
+      "rerankFallback": false
+    },
+    {
+      "id": "re18",
+      "category": "restriction_interaction",
+      "query": "Why can chronically taking 50 mg or more of supplemental zinc or excess denture cream induce copper deficiency?",
+      "expectedSectionIds": [
+        "ods-zinc#zinc-health-risks-from-excessive-zinc",
+        "ods-zinc#zinc-sources-of-zinc-other-sources"
+      ],
+      "returnedSectionIds": [
+        "ods-zinc#zinc-health-risks-from-excessive-zinc",
+        "ods-zinc#zinc-sources-of-zinc-other-sources",
+        "ods-iron#iron-health-risks-from-excessive-iron",
+        "ods-zinc#zinc-zinc-and-health-hiv-in-children-and-adults",
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-children-with-sickle-"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4845.347739999997,
+      "rerankFallback": false
+    },
+    {
+      "id": "re19",
+      "category": "restriction_interaction",
+      "query": "Can high-dose omega-3 supplements interact with warfarin anticoagulants and prolong bleeding time?",
+      "expectedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-interactions-with-medications-warfarin-c"
+      ],
+      "returnedSectionIds": [
+        "ods-omega-3#omega-3-fatty-acids-interactions-with-medications-warfarin-c",
+        "ods-omega-3#omega-3-fatty-acids-safety-of-omega-3s",
+        "ods-vitamin-k#vitamin-k-interactions-with-medications-warfarin-coumadin-an",
+        "ods-omega-3#omega-3-fatty-acids-omega-3s-and-health-cardiovascular-disea-5",
+        "ods-omega-3#omega-3-fatty-acids-interactions-with-medications"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4724.317076000007,
+      "rerankFallback": false
+    },
+    {
+      "id": "re20",
+      "category": "restriction_interaction",
+      "query": "How many hours apart should magnesium supplements be taken from oral bisphosphonates like alendronate or doxycycline antibiotics?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-bisphosphonates",
+        "ods-magnesium#magnesium-interactions-with-medications-antibiotics"
+      ],
+      "returnedSectionIds": [
+        "ods-magnesium#magnesium-interactions-with-medications-bisphosphonates",
+        "ods-magnesium#magnesium-interactions-with-medications-antibiotics",
+        "ods-zinc#zinc-interactions-with-medications-penicillamine",
+        "ods-zinc#zinc-interactions-with-medications-antibiotics",
+        "ods-calcium#calcium-interactions-with-medications-quinolone-antibiotics"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4656.423918,
+      "rerankFallback": false
+    },
+    {
+      "id": "re21",
+      "category": "dietary_guideline",
+      "query": "What daily folic acid supplement dose is recommended before and in early pregnancy to reduce neural tube defects?",
+      "expectedSectionIds": [
+        "ods-folate#folate-folate-and-health-neural-tube-defects",
+        "ods-folate#folate-groups-at-risk-of-folate-inadequacy-women-of-childbea"
+      ],
+      "returnedSectionIds": [
+        "ods-folate#folate-folate-and-health-neural-tube-defects",
+        "ods-folate#folate-folate-and-health-depression",
+        "ods-folate#folate-folate-and-health-autism-spectrum-disorder",
+        "ods-folate#folate-groups-at-risk-of-folate-inadequacy-pregnant-women",
+        "ods-folate#folate-groups-at-risk-of-folate-inadequacy-women-of-childbea"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5206.337335999997,
+      "rerankFallback": false
+    },
+    {
+      "id": "re22",
+      "category": "dietary_guideline",
+      "query": "Why is the recommended iron RDA 1.8 times higher for vegetarians than for nonvegetarians who eat meat?",
+      "expectedSectionIds": [
+        "ods-iron#iron-recommended-intakes"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-recommended-intakes",
+        "ods-zinc#zinc-groups-at-risk-of-zinc-inadequacy-vegetarians-especiall",
+        "ods-iron#iron-sources-of-iron-food",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-vegetar",
+        "ods-iron#iron-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5074.096210999996,
+      "rerankFallback": false
+    },
+    {
+      "id": "re23",
+      "category": "dietary_guideline",
+      "query": "What daily iodine supplement amount do pediatric and thyroid guidelines advise for pregnant or lactating women?",
+      "expectedSectionIds": [
+        "ods-iodine#iodine-iodine-and-health-fetal-and-infant-development",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-pregnant-women"
+      ],
+      "returnedSectionIds": [
+        "ods-iodine#iodine-iodine-and-health-fetal-and-infant-development",
+        "ods-iodine#iodine-recommended-intakes",
+        "ods-iodine#iodine-introduction",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-pregnant-women",
+        "ods-iodine#iodine-iodine-and-health-fibrocystic-breast-disease"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5140.986183000001,
+      "rerankFallback": false
+    },
+    {
+      "id": "re24",
+      "category": "dietary_guideline",
+      "query": "Why do dietary guidelines and obstetric groups recommend prenatal iron screening and supplementation during pregnancy?",
+      "expectedSectionIds": [
+        "ods-iron#iron-iron-and-health-iron-deficiency-anemia-in-pregnant-wome",
+        "ods-iron#iron-groups-at-risk-of-iron-inadequacy-pregnant-women"
+      ],
+      "returnedSectionIds": [
+        "ods-iron#iron-iron-and-health-iron-deficiency-anemia-in-pregnant-wome",
+        "ods-calcium#calcium-calcium-and-health-preeclampsia",
+        "ods-folate#folate-groups-at-risk-of-folate-inadequacy-pregnant-women",
+        "ods-iron#iron-iron-and-healthful-diets",
+        "ods-iron#iron-groups-at-risk-of-iron-inadequacy-pregnant-women"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4433.820536999992,
+      "rerankFallback": false
+    },
+    {
+      "id": "re25",
+      "category": "dietary_guideline",
+      "query": "Why does the calcium RDA increase to 1,200 mg after age 50 for postmenopausal women, and what nondairy options exist?",
+      "expectedSectionIds": [
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-postmenopausal-",
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who"
+      ],
+      "returnedSectionIds": [
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-postmenopausal-",
+        "ods-calcium#calcium-calcium-and-health-cardiovascular-disease",
+        "ods-calcium#calcium-calcium-and-health-bone-health-in-older-adults-fract",
+        "ods-calcium#calcium-calcium-and-health-metabolic-syndrome",
+        "ods-calcium#calcium-calcium-and-health-bone-health-in-older-adults"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 0.5,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 6753.565922999987,
+      "rerankFallback": false
+    },
+    {
+      "id": "re26",
+      "category": "dietary_guideline",
+      "query": "Why are vegans who avoid dairy, eggs, and seafood at risk of iodine inadequacy, especially if eating goitrogenic foods?",
+      "expectedSectionIds": [
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-vegans-and-people",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-people-with-margi"
+      ],
+      "returnedSectionIds": [
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-vegans-and-people",
+        "ods-calcium#calcium-groups-at-risk-of-calcium-inadequacy-individuals-who",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy-people-with-margi",
+        "ods-iodine#iodine-iodine-and-health-low-iodine-diets-for-radioactive-io",
+        "ods-iodine#iodine-groups-at-risk-of-iodine-inadequacy"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5538.228023000003,
+      "rerankFallback": false
+    },
+    {
+      "id": "re27",
+      "category": "dietary_guideline",
+      "query": "Can excess folic acid mask the anemia signs of vitamin B12 deficiency while neurological nerve damage progresses?",
+      "expectedSectionIds": [
+        "ods-folate#folate-health-risks-from-excessive-folate",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency"
+      ],
+      "returnedSectionIds": [
+        "ods-folate#folate-health-risks-from-excessive-folate",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency",
+        "ods-folate#folate-folate-deficiency",
+        "ods-folate#folate-folate-and-health-dementia-cognitive-function-and-alz",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-individ"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4965.0333859999955,
+      "rerankFallback": false
+    },
+    {
+      "id": "re28",
+      "category": "dietary_guideline",
+      "query": "What prophylactic vitamin K dose does the American Academy of Pediatrics recommend at birth to prevent VKDB bleeding in newborns?",
+      "expectedSectionIds": [
+        "ods-vitamin-k#vitamin-k-groups-at-risk-of-vitamin-k-inadequacy-newborns-no"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-k#vitamin-k-groups-at-risk-of-vitamin-k-inadequacy-newborns-no",
+        "ods-vitamin-k#vitamin-k-recommended-intakes",
+        "ods-vitamin-d#vitamin-d-groups-at-risk-of-vitamin-d-inadequacy-breastfed-i",
+        "ods-vitamin-k#vitamin-k-vitamin-k-and-health-osteoporosis",
+        "ods-vitamin-k#vitamin-k-introduction"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5662.757999000023,
+      "rerankFallback": false
+    },
+    {
+      "id": "re29",
+      "category": "dietary_guideline",
+      "query": "What food groups make up a healthy eating pattern in the 2020-2025 Dietary Guidelines for obtaining magnesium and potassium?",
+      "expectedSectionIds": [
+        "ods-magnesium#magnesium-magnesium-and-healthful-diets",
+        "ods-potassium#potassium-potassium-and-healthful-diets"
+      ],
+      "returnedSectionIds": [
+        "ods-potassium#potassium-potassium-and-healthful-diets",
+        "ods-magnesium#magnesium-magnesium-and-healthful-diets",
+        "ods-zinc#zinc-zinc-and-healthful-diets",
+        "ods-iron#iron-iron-and-healthful-diets",
+        "ods-calcium#calcium-calcium-and-healthful-diets"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 1,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 4438.453255,
+      "rerankFallback": false
+    },
+    {
+      "id": "re30",
+      "category": "dietary_guideline",
+      "query": "Why do older adults with atrophic gastritis absorb crystalline vitamin B12 in supplements better than food-bound B12?",
+      "expectedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-older-a",
+        "ods-vitamin-b12#vitamin-b12-introduction"
+      ],
+      "returnedSectionIds": [
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-older-a",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-deficiency",
+        "ods-vitamin-b12#vitamin-b12-vitamin-b12-and-health-dementia-and-cognitive-fu",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-individ-3",
+        "ods-vitamin-b12#vitamin-b12-groups-at-risk-of-vitamin-b12-inadequacy-individ-2"
+      ],
+      "hitAtK": true,
+      "caseRecallAtK": 0.5,
+      "firstRelevantRank": 1,
+      "reciprocalRank": 1,
+      "latencyMs": 5023.261911000009,
+      "rerankFallback": false
+    }
+  ]
+}

@@ -49,7 +49,9 @@ import {
   type LoadedEvidence,
 } from "@/evidence/registry";
 import { createSupabaseAgentMemoryStore } from "@/agent/memory/supabaseStore";
+import { createSupabaseProceduralStore } from "@/agent/procedural/supabaseStore";
 import { createEdgeFunctionEmbedder } from "@/evidence/embedding";
+import { createConfiguredReranker, type ConfiguredReranker } from "@/evidence/reranker";
 import { createSupabaseRetriever, type RetrieverPort } from "@/evidence/retrieval";
 import {
   loadEvidenceHits,
@@ -97,7 +99,10 @@ const NO_RETRIEVAL: RetrievalEvidence = {
  * is retrievable, so a superseded document is unavailable on this path for the
  * same reason it is unavailable to any other reader.
  */
-function retrievalFor(client: SupabaseClient): {
+function retrievalFor(
+  client: SupabaseClient,
+  configuredReranker: ConfiguredReranker,
+): {
   retriever: RetrieverPort;
   texts: EvidenceTextSource;
 } {
@@ -107,6 +112,11 @@ function retrievalFor(client: SupabaseClient): {
         baseUrl: requiredEnv("NEXT_PUBLIC_SUPABASE_URL"),
         apiKey: requiredEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY"),
       }),
+      reranker: configuredReranker.reranker,
+      rerankTimeoutMs: configuredReranker.timeoutMs,
+      rerankCandidates: configuredReranker.candidateLimit,
+      onRerankFallback: (reason) =>
+        console.warn(`[chat] rerank failed; fell back to coarse RRF (${reason})`),
       onFailure: (side, error) =>
         console.error(
           `[chat] retrieval ${side} side failed; answering without retrieved evidence`,
@@ -121,9 +131,10 @@ async function retrieveForTurn(
   client: SupabaseClient,
   query: string,
   sourceVersion: string,
+  configuredReranker: ConfiguredReranker,
 ): Promise<RetrievalEvidence> {
   try {
-    const { retriever, texts } = retrievalFor(client);
+    const { retriever, texts } = retrievalFor(client, configuredReranker);
     return await loadRetrievalEvidence({ retriever, texts, query, sourceVersion });
   } catch (err) {
     console.error("[chat] retrieval failed; answering without retrieved evidence", err);
@@ -175,6 +186,7 @@ export function createCloudPorts(): HostPorts {
   });
 
   const quotaLimits = parseQuotaLimits();
+  const configuredReranker = createConfiguredReranker(process.env);
 
   /**
    * The pinned evidence set, loaded once per instance (RFC 0011 §3.7).
@@ -248,6 +260,7 @@ export function createCloudPorts(): HostPorts {
     let proposalStore: ReturnType<typeof createSupabaseProposalStore> | undefined;
     let dailyUsage: ReturnType<typeof createSupabaseDailyUsageReader> | undefined;
     let layeredMemory: ReturnType<typeof createSupabaseAgentMemoryStore> | undefined;
+    let proceduralStore: ReturnType<typeof createSupabaseProceduralStore> | undefined;
 
     return {
       get profileStore() {
@@ -282,7 +295,7 @@ export function createCloudPorts(): HostPorts {
           return [];
         }
         try {
-          const { retriever, texts } = retrievalFor(userClient());
+          const { retriever, texts } = retrievalFor(userClient(), configuredReranker);
           return await loadEvidenceHits({ retriever, texts, query });
         } catch (err) {
           console.error("[chat] evidence search failed", err);
@@ -301,6 +314,16 @@ export function createCloudPorts(): HostPorts {
           client: userClient(),
           userId: cloud.userId,
           embed: createEdgeFunctionEmbedder({ baseUrl, apiKey }),
+        }));
+      },
+
+      get proceduralStore() {
+        if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+          return undefined;
+        }
+        return (proceduralStore ??= createSupabaseProceduralStore({
+          client: userClient(),
+          userId: cloud.userId,
         }));
       },
 
@@ -340,7 +363,7 @@ export function createCloudPorts(): HostPorts {
       },
 
       retrieveForTurn(query, sourceVersion) {
-        return retrieveForTurn(userClient(), query, sourceVersion);
+        return retrieveForTurn(userClient(), query, sourceVersion, configuredReranker);
       },
     };
   }

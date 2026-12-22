@@ -105,9 +105,15 @@ export function assemblePinnedRegion(pinned: PinnedRegion): string {
 
 // ─── Dynamic Region ────────────────────────────────────────────────────
 
+export function formatProceduralMemorySection(content: string): string {
+  return `[PROCEDURAL MEMORY — STYLE & ACTIVE ROUTINES]\n${content}`;
+}
+
 export interface AssembleInput {
   /** Pinned region（AOT — 字节稳定，跨轮不变）。 */
   readonly pinned: PinnedRegion;
+  /** 动态程序性记忆（分人群交互策略 + 本轮触发的日常工作流）。置于稳定前缀之后。 */
+  readonly proceduralMemory?: string;
   /** 历史对话（含 tool_call/tool_result 对 + Thought）。动态增长。 */
   readonly history: readonly ChatMessage[];
   /** 当前轮用户输入。 */
@@ -119,13 +125,18 @@ export interface AssembleInput {
  *
  * Layout（关键：prompt cache 依赖稳定前缀）：
  *   1. system 消息（pinned region — 字节稳定）
- *   2. 历史对话消息
- *   3. 当前轮 user 消息
+ *   2. 可选 proceduralMemory system 消息（不破坏稳定前缀字节）
+ *   3. 历史对话消息
+ *   4. 当前轮 user 消息
  */
 export function assembleContext(input: AssembleInput): ChatMessage[] {
   const systemContent = assemblePinnedRegion(input.pinned);
+  const proceduralMessage: ChatMessage[] = input.proceduralMemory
+    ? [{ role: "system", content: formatProceduralMemorySection(input.proceduralMemory) }]
+    : [];
   return [
     { role: "system", content: systemContent },
+    ...proceduralMessage,
     ...input.history,
     { role: "user", content: input.userInput },
   ];

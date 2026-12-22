@@ -108,6 +108,7 @@ export interface RunTurnInput {
   readonly contextBudget?: ContextBudget;
   /** M3 fills these. Empty sections add no messages and do not touch the prefix. */
   readonly coreMemory?: string;
+  readonly proceduralMemory?: string;
   readonly recalledMemory?: string;
   readonly todayState?: string;
   /**
@@ -115,6 +116,11 @@ export interface RunTurnInput {
    * Stamped on `context_assembled` so a report can attribute them.
    */
   readonly memoryIds?: readonly string[];
+  /**
+   * Matched population style policy + triggered routines for this turn.
+   * Recorded in `turn_start` and `context_assembled` trace events.
+   */
+  readonly proceduralMeta?: import("../agent/procedural/types").TurnProceduralMeta;
   /** Tool that ends this agent. The orchestrator uses submit_answer. */
   readonly terminateTool?: string;
   /** Hierarchical trace (RFC 0020 M4). Absent on turns that do not delegate. */

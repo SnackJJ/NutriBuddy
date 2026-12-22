@@ -58,7 +58,7 @@ type CreateAssistantStream = typeof import("@earendil-works/pi-ai").createAssist
 
 const QUERY_CATALOG_TOOL = "query_catalog";
 const CODE_ACT_TOOL = "code_act";
-const WRITE_TOOLS = new Set(["log_meal"]);
+const WRITE_TOOLS = new Set(["log_meal", "propose_routine", "propose_style_preference"]);
 const WRITE_ONLY_KEYS = ["commit", "confirmed", "write_ledger", "meal_log_id", "status"] as const;
 /** pi validates before execute. Legacy dispatch owns the error text, so the
  *  executable schema accepts any object and dispatchTool checks the real one. */
@@ -340,9 +340,11 @@ export async function* runWithPi(
     summaryCache = createSummaryCache(),
     contextBudget,
     coreMemory,
+    proceduralMemory,
     recalledMemory,
     todayState,
     memoryIds,
+    proceduralMeta,
     systemPrompt = DEFAULT_SYSTEM_PROMPT,
     tier = "flash",
     thinking = true,
@@ -498,6 +500,7 @@ export async function* runWithPi(
           userInput: modelUserInput,
           notice,
           coreMemory,
+          proceduralMemory,
           recalledMemory,
           todayState,
           budget: contextBudget,
@@ -517,6 +520,7 @@ export async function* runWithPi(
         payload: JSON.stringify({
           sections: assembled.sections,
           ...(memoryIds && memoryIds.length > 0 ? { memoryIds } : {}),
+          ...(proceduralMeta ? { procedural: proceduralMeta } : {}),
         }),
       });
       tracer.record({ step, type: "model_prompt", payload: renderPrompt(messages) });

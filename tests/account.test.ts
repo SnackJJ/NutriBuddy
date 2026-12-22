@@ -139,6 +139,9 @@ describe("deleteAccount", () => {
       "memories",
       "memory_curator_watermarks",
       "portion_aliases",
+      "procedural_proposals",
+      "procedural_routines",
+      "procedural_style_preferences",
     ]);
   });
 });

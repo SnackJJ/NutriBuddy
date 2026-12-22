@@ -53,3 +53,8 @@ export {
   createLocalEvidenceTextSource,
   loadLocalPinnedEvidence,
 } from "./evidence";
+
+export {
+  createLocalProceduralStore,
+  type LocalProceduralStoreOptions,
+} from "./procedural";

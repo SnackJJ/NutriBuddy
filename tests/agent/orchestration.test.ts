@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { consumeTurn, turn, type AnyTurnEvent } from "@/harness/turn";
+import { consumeTurn, SCHEMA_VERSION, turn, type AnyTurnEvent } from "@/harness/turn";
 import { Tracer } from "@/harness/tracer";
 import {
   BUDGET_QUERY,
@@ -142,7 +142,7 @@ describe("multi-agent orchestration", () => {
     expect(parent && parent.type === "model_call" ? parent.model : undefined).toBe("pro");
     expect(children.length).toBeGreaterThan(0);
     expect(children.every((event) => event.type === "model_call" && event.model === "flash" && event.parentSpanId === spanParent(parent))).toBe(true);
-    expect(events.every((event) => event.schema === "1.17.0")).toBe(true);
+    expect(events.every((event) => event.schema === SCHEMA_VERSION)).toBe(true);
     const terminal = events.find((event) => event.type === "turn_end");
     const timings = terminal && terminal.type === "turn_end" ? terminal.timings : undefined;
     expect(timings).toBeDefined();

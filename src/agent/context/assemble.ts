@@ -31,6 +31,7 @@ export interface AssembleContextV2Input {
   /** Loop notice (stall). Placed after this turn's transcript. */
   readonly notice?: string;
   readonly coreMemory?: string;
+  readonly proceduralMemory?: string;
   readonly recalledMemory?: string;
   readonly todayState?: string;
   readonly budget?: ContextBudget;
@@ -136,7 +137,14 @@ export async function assembleContextV2(input: AssembleContextV2Input): Promise<
   const estimate = input.estimate ?? estimateTokens;
   const cache = input.summaryCache ?? createSummaryCache();
   const stablePrefix = assemblePinnedRegion(input.pinned);
+  const proceduralBudget = budget.proceduralMemory ?? DEFAULT_CONTEXT_BUDGET.proceduralMemory ?? 1024;
   const core = labeled("CORE MEMORY", input.coreMemory, budget.coreMemory, estimate);
+  const procedural = labeled(
+    "PROCEDURAL MEMORY",
+    input.proceduralMemory,
+    proceduralBudget,
+    estimate,
+  );
   const recalled = labeled("RECALLED MEMORY", input.recalledMemory, budget.recalledMemory, estimate);
   const today = labeled("TODAY STATE", input.todayState, budget.todayState, estimate);
   const historyMessages = await fitHistory(
@@ -152,6 +160,7 @@ export async function assembleContextV2(input: AssembleContextV2Input): Promise<
   const messages: ChatMessage[] = [
     { role: "system", content: stablePrefix },
     ...(core ? [core] : []),
+    ...(procedural ? [procedural] : []),
     ...(recalled ? [recalled] : []),
     ...(today ? [today] : []),
     ...historyMessages,
@@ -168,6 +177,7 @@ export async function assembleContextV2(input: AssembleContextV2Input): Promise<
   const sections: ContextSectionReport[] = [
     section("stablePrefix", estimate(stablePrefix), budget.stablePrefix),
     section("coreMemory", core ? estimate(core.content) : 0, budget.coreMemory),
+    section("proceduralMemory", procedural ? estimate(procedural.content) : 0, proceduralBudget),
     section("recalledMemory", recalled ? estimate(recalled.content) : 0, budget.recalledMemory),
     section("todayState", today ? estimate(today.content) : 0, budget.todayState),
     section("conversation", count(historyMessages, estimate), budget.conversation),

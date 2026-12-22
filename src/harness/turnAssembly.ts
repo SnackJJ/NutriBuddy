@@ -83,10 +83,13 @@ export interface CreateTurnAssemblyInput {
   readonly summaryCache?: SummaryCache;
   readonly contextBudget?: ContextBudget;
   readonly coreMemory?: string;
+  readonly proceduralMemory?: string;
   readonly recalledMemory?: string;
   readonly todayState?: string;
   readonly memoryIds?: readonly string[];
+  readonly proceduralMeta?: import("../agent/procedural/types").TurnProceduralMeta;
   readonly layeredMemory?: import("./turn").MemoryConfirmPort;
+  readonly proceduralStore?: import("../agent/procedural/types").ProceduralConfirmPort;
   readonly agent?: string;
   readonly spanId?: string;
   readonly parentSpanId?: string;
@@ -207,10 +210,13 @@ export function createTurnAssembly(
     summaryCache: input.summaryCache,
     contextBudget: input.contextBudget,
     coreMemory: input.coreMemory,
+    proceduralMemory: input.proceduralMemory,
     recalledMemory: input.recalledMemory,
     todayState: input.todayState,
     memoryIds: input.memoryIds,
+    proceduralMeta: input.proceduralMeta,
     layeredMemory: input.layeredMemory,
+    proceduralStore: input.proceduralStore,
     agent: input.agent,
     spanId: input.spanId,
     parentSpanId: input.parentSpanId,

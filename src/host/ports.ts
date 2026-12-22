@@ -26,6 +26,7 @@ import type { RetrievalEvidence } from "@/evidence/retrievalContext";
 import type { DailyUsageReader } from "@/lib/dailyUsage";
 import type { InteractionStore } from "@/lib/drugInteractions";
 import type { AgentMemoryStore } from "@/agent/memory/types";
+import type { ProceduralStore } from "@/agent/procedural/types";
 import type { EvidenceHit } from "@/evidence/retrievalContext";
 import type { PortionLookup } from "@/agent/orchestration/portionLookup";
 import type { MemoryStore, UserProfile } from "@/lib/memoryStore";
@@ -85,6 +86,12 @@ export interface ScopedPorts {
    * the database yet; both shipped hosts set it.
    */
   readonly layeredMemory?: AgentMemoryStore;
+
+  /**
+   * Procedural memory (population style overrides + daily routines, migration 0022).
+   * Writes go through immutable proposals and `proposal_confirm` short-circuit.
+   */
+  readonly proceduralStore?: ProceduralStore;
 
   /** Household portion words (RFC 0020 M4). Absent when the host has no database. */
   readonly portionLookup?: PortionLookup;

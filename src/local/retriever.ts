@@ -25,10 +25,11 @@ import type { EmbeddingPort } from "../evidence/embedding";
 import {
   RETRIEVAL_CANDIDATES,
   RETRIEVAL_TOP_SECTIONS,
-  fuseRankedChunks,
+  applyOptionalRerank,
   type RankedChunk,
   type RetrievalSide,
   type RetrieverPort,
+  type TwoStageRerankOptions,
 } from "../evidence/retrieval";
 import { withRole } from "./db/roles";
 
@@ -39,13 +40,22 @@ interface RankedRow {
   readonly rank: number;
 }
 
+interface ChunkTextRow {
+  readonly id: string;
+  readonly heading_text: string;
+  readonly text: string;
+}
+
 const LEXICAL_SQL =
   "select * from public.match_source_chunks_by_text($1::text, $2::int)";
 
 const VECTOR_SQL =
   "select * from public.match_source_chunks_by_embedding($1::extensions.vector, $2::int)";
 
-export interface LocalRetrieverOptions {
+const CHUNK_TEXTS_SQL =
+  "select id, heading_text, text from public.source_chunks where id = any($1::text[])";
+
+export interface LocalRetrieverOptions extends TwoStageRerankOptions {
   readonly db: PGlite;
   /**
    * Query-side embedder. D8 supplies the WASM gte-small implementation; tests
@@ -128,9 +138,28 @@ export function createLocalRetriever(
         }
       }
 
-      const hits = fuseRankedChunks(lexical, vector, limit);
-      if (hits.length > 0) return { hits };
-      return { hits, degraded: unavailable ? "unavailable" : "no_hits" };
+      const stage = await applyOptionalRerank({
+        query,
+        lexical,
+        vector,
+        limit,
+        rerank: options,
+        loadChunkTexts: async (chunkIds) => {
+          if (chunkIds.length === 0) return new Map();
+          const result = await withRole(db, "authenticated", () =>
+            db.query<ChunkTextRow>(CHUNK_TEXTS_SQL, [[...chunkIds]]),
+          );
+          const out = new Map<string, string>();
+          for (const row of result.rows) {
+            const heading = row.heading_text.trim();
+            const full = heading.length > 0 ? `${heading}\n\n${row.text}` : row.text;
+            if (full.trim().length > 0) out.set(String(row.id), full);
+          }
+          return out;
+        },
+      });
+      if (stage.hits.length > 0) return stage;
+      return { ...stage, degraded: unavailable ? "unavailable" : "no_hits" };
     },
   };
 }

@@ -20,7 +20,7 @@ import {
   type LocalDatabase,
 } from "@/local/db";
 
-/** The 20 shipped migrations, in replay order (0012 deliberately does not exist). */
+/** The 21 shipped migrations, in replay order (0012 deliberately does not exist). */
 const EXPECTED_VERSIONS = [
   "0001_user_profile",
   "0002_meal_logs",
@@ -42,6 +42,7 @@ const EXPECTED_VERSIONS = [
   "0019_memories",
   "0020_portion_dictionary",
   "0021_memory_status_guard",
+  "0022_procedural_memory",
 ] as const;
 
 const QUERY_FUNCTIONS = [
@@ -68,18 +69,18 @@ describe("local PGlite migration replay (D2)", () => {
     await local.close();
   });
 
-  it("loads exactly the 20 shipped migrations in filename order", () => {
+  it("loads exactly the 21 shipped migrations in filename order", () => {
     const migrations = loadLocalMigrations();
     expect(migrations.map((migration) => migration.version)).toEqual(
       EXPECTED_VERSIONS,
     );
-    expect(migrations).toHaveLength(20);
+    expect(migrations).toHaveLength(21);
     for (const migration of migrations) {
       expect(migration.checksum).toMatch(/^[0-9a-f]{64}$/);
     }
   });
 
-  it("applies 20/20 migrations and records them in the ledger", async () => {
+  it("applies 21/21 migrations and records them in the ledger", async () => {
     expect(local.appliedVersions).toEqual(EXPECTED_VERSIONS);
 
     const ledger = await local.db.query<Row>(
@@ -107,6 +108,9 @@ describe("local PGlite migration replay (D2)", () => {
       "memories",
       "memory_curator_watermarks",
       "portion_aliases",
+      "procedural_proposals",
+      "procedural_routines",
+      "procedural_style_preferences",
     ]) {
       expect(names).toContain(table);
     }
@@ -127,6 +131,10 @@ describe("local PGlite migration replay (D2)", () => {
       "match_source_chunks_by_embedding",
       "recall_memories",
       "memories_status_guard",
+      "commit_procedural_proposal",
+      "void_procedural_proposal",
+      "procedural_proposals_guard",
+      "procedural_write_requires_committed_proposal",
     ]) {
       expect(names).toContain(name);
     }
